@@ -65,14 +65,14 @@ public sealed class PackageNameLabelFormatterTests
     public void InstalledPackage_ExplainsWhenDisplayNameIsPackageDerived()
     {
         var package = new InstalledPackage(
-            "com.google.android.safetycore",
+            "com.example.safetycore",
             "/data/app/example/base.apk",
             10371,
             IsSystem: true);
 
         Assert.Equal("Safety Core", package.DisplayLabel);
         Assert.Equal("Package ID-derived", package.NameSourceDisplay);
-        Assert.Contains("Package ID com.google.android.safetycore", package.AccessibleSummary, StringComparison.Ordinal);
+        Assert.Contains("Package ID com.example.safetycore", package.AccessibleSummary, StringComparison.Ordinal);
         Assert.Contains("readable name derived", package.AccessibleHelpText, StringComparison.Ordinal);
     }
 
