@@ -73,7 +73,8 @@
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="2"
+        <TabControl x:Name="MainSections"
+                    Grid.Row="2"
                     AutomationProperties.Name="DroidManager sections"
                     AutomationProperties.AutomationId="MainSections"
                     AutomationProperties.HelpText="Use Ctrl+Tab to move to the next main section and Ctrl+Shift+Tab to move to the previous main section. These shortcuts work when focus is inside a table or text field."
