@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using Xunit;
 
@@ -35,6 +36,8 @@ public sealed class MainWindowAccessibilityTests
         var sections = FindByName(window, "DroidManager sections");
         Assert.Equal(ControlType.Tab, sections.Current.ControlType);
         Assert.True(sections.Current.IsKeyboardFocusable);
+        Assert.Contains("Ctrl+Tab", sections.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+Shift+Tab", sections.Current.HelpText, StringComparison.Ordinal);
 
         var expectedTabs = new[]
         {
@@ -101,6 +104,9 @@ public sealed class MainWindowAccessibilityTests
 
         var packageTabs = FindByName(window, "Installed app types");
         Assert.Equal(ControlType.Tab, packageTabs.Current.ControlType);
+        Assert.Contains("Ctrl+PageDown", packageTabs.Current.HelpText, StringComparison.Ordinal);
+        var installedAppsKeyboardHelp = FindByAutomationId(window, "InstalledAppsKeyboardHelp");
+        Assert.Contains("Ctrl+Tab", installedAppsKeyboardHelp.Current.Name, StringComparison.Ordinal);
         var userAppsTab = FindByName(packageTabs, "User apps");
         Assert.Equal(ControlType.TabItem, userAppsTab.Current.ControlType);
         Assert.True(userAppsTab.Current.IsKeyboardFocusable);
@@ -111,6 +117,23 @@ public sealed class MainWindowAccessibilityTests
         var userPackagesGrid = FindByName(window, "User-installed Android applications");
         Assert.Equal(ControlType.DataGrid, userPackagesGrid.Current.ControlType);
         AssertPackageGridHeaders(userPackagesGrid);
+
+        userPackagesGrid.SetFocus();
+        SendControlPageKey(pageDown: true);
+        Assert.True(WaitForSelection(systemAppsTab, selected: true),
+            "Ctrl+PageDown must switch from User apps to System apps while focus is inside the package table.");
+        SendControlPageKey(pageDown: false);
+        Assert.True(WaitForSelection(userAppsTab, selected: true),
+            "Ctrl+PageUp must switch from System apps to User apps while focus is inside the package table.");
+
+        userPackagesGrid.SetFocus();
+        SendControlTab();
+        var permissionsSectionForShortcut = FindByName(sections, "Permissions Explorer");
+        Assert.True(WaitForSelection(permissionsSectionForShortcut, selected: true),
+            "Ctrl+Tab must leave the nested app table and move to the next main section.");
+        SendControlTab(reverse: true);
+        Assert.True(WaitForSelection(installedAppsTab, selected: true),
+            "Ctrl+Shift+Tab must return to Installed apps from inside a nested package table.");
 
         ((SelectionItemPattern)systemAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         Assert.True(loadDetailsButton.Current.IsEnabled, "The selected-app details action must remain enabled when a category has no selected row so keyboard and screen-reader users can still reach it.");
@@ -247,6 +270,69 @@ public sealed class MainWindowAccessibilityTests
         AssertAboutWindowIsAccessible(aboutButton);
     }
 
+
+    private const byte VkControl = 0x11;
+    private const byte VkShift = 0x10;
+    private const byte VkTab = 0x09;
+    private const byte VkPageUp = 0x21;
+    private const byte VkPageDown = 0x22;
+    private const uint KeyUp = 0x0002;
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+    private static void SendControlTab(bool reverse = false)
+    {
+        keybd_event(VkControl, 0, 0, UIntPtr.Zero);
+        if (reverse)
+        {
+            keybd_event(VkShift, 0, 0, UIntPtr.Zero);
+        }
+
+        keybd_event(VkTab, 0, 0, UIntPtr.Zero);
+        keybd_event(VkTab, 0, KeyUp, UIntPtr.Zero);
+
+        if (reverse)
+        {
+            keybd_event(VkShift, 0, KeyUp, UIntPtr.Zero);
+        }
+
+        keybd_event(VkControl, 0, KeyUp, UIntPtr.Zero);
+    }
+
+    private static void SendControlPageKey(bool pageDown)
+    {
+        keybd_event(VkControl, 0, 0, UIntPtr.Zero);
+        var key = pageDown ? VkPageDown : VkPageUp;
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, KeyUp, UIntPtr.Zero);
+        keybd_event(VkControl, 0, KeyUp, UIntPtr.Zero);
+    }
+
+    private static bool WaitForSelection(AutomationElement element, bool selected)
+    {
+        var timeout = Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            try
+            {
+                if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern)
+                    && ((SelectionItemPattern)pattern).Current.IsSelected == selected)
+                {
+                    return true;
+                }
+            }
+            catch (ElementNotAvailableException)
+            {
+                // WPF can recreate tab automation peers during focus navigation.
+            }
+
+            Thread.Sleep(100);
+        }
+
+        return false;
+    }
+
     private static void AssertPackageGridHeaders(AutomationElement packagesGrid)
     {
         Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
@@ -258,11 +344,10 @@ public sealed class MainWindowAccessibilityTests
             .Select(element => element.Current.Name)
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Contains("Package type", packageHeaders);
         Assert.Contains("App name", packageHeaders);
-        Assert.Contains("Package name", packageHeaders);
+        Assert.Contains("Name source", packageHeaders);
+        Assert.Contains("Package ID", packageHeaders);
         Assert.Contains("Version code", packageHeaders);
-        Assert.Contains("APK path", packageHeaders);
         Assert.Contains("Android UID", packageHeaders);
     }
 

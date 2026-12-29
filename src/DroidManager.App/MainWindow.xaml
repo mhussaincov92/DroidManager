@@ -9,7 +9,8 @@
         MinHeight="520"
         MinWidth="760"
         WindowStartupLocation="CenterScreen"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True"
+        PreviewKeyDown="MainWindow_PreviewKeyDown">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -75,6 +76,7 @@
         <TabControl Grid.Row="2"
                     AutomationProperties.Name="DroidManager sections"
                     AutomationProperties.AutomationId="MainSections"
+                    AutomationProperties.HelpText="Use Ctrl+Tab to move to the next main section and Ctrl+Shift+Tab to move to the previous main section. These shortcuts work when focus is inside a table or text field."
                     Focusable="True">
             <TabItem Header="Devices" AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesTab" Focusable="True" IsTabStop="True">
                 <Grid Margin="12">
@@ -152,6 +154,11 @@
                                    TextWrapping="Wrap"
                                    AutomationProperties.Name="Package search results summary"
                                    AutomationProperties.AutomationId="PackageSearchResults" />
+                        <TextBlock Text="Keyboard: Ctrl+Tab leaves Installed apps. Ctrl+PageUp and Ctrl+PageDown switch User apps and System apps."
+                                   Margin="0,4,0,0"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.Name="Installed apps keyboard shortcuts"
+                                   AutomationProperties.AutomationId="InstalledAppsKeyboardHelp" />
                     </StackPanel>
                     <TextBlock x:Name="PackagesStatusText"
                                Grid.Row="1"
@@ -172,6 +179,7 @@
                                 SelectionChanged="PackageTypeTabs_SelectionChanged"
                                 AutomationProperties.Name="Installed app types"
                                 AutomationProperties.AutomationId="PackageTypeTabs"
+                                AutomationProperties.HelpText="Use Ctrl+PageDown for System apps and Ctrl+PageUp for User apps. Use Ctrl+Tab to leave Installed apps and move to the next main section."
                                 Focusable="True">
                         <TabItem Header="User apps"
                                  AutomationProperties.Name="User apps"
@@ -191,12 +199,17 @@
                                       AutomationProperties.Name="User-installed Android applications"
                                       AutomationProperties.AutomationId="UserPackagesGrid"
                                       AutomationProperties.HelpText="Read-only list of user-installed Android packages. Use the search field above to filter this list and the System apps tab.">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="{x:Type DataGridRow}">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
+                                        <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
                                     <DataGridTextColumn Header="App name" Binding="{Binding DisplayLabel}" Width="2*" />
-                                    <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
+                                    <DataGridTextColumn Header="Name source" Binding="{Binding NameSourceDisplay}" Width="*" />
+                                    <DataGridTextColumn Header="Package ID" Binding="{Binding PackageName}" Width="2*" />
                                     <DataGridTextColumn Header="Version code" Binding="{Binding VersionCode}" Width="*" />
-                                    <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
                                     <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -219,12 +232,17 @@
                                       AutomationProperties.Name="System-installed Android applications"
                                       AutomationProperties.AutomationId="SystemPackagesGrid"
                                       AutomationProperties.HelpText="Read-only list of Android system packages. Use the search field above to filter this list and the User apps tab.">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="{x:Type DataGridRow}">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
+                                        <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
                                     <DataGridTextColumn Header="App name" Binding="{Binding DisplayLabel}" Width="2*" />
-                                    <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
+                                    <DataGridTextColumn Header="Name source" Binding="{Binding NameSourceDisplay}" Width="*" />
+                                    <DataGridTextColumn Header="Package ID" Binding="{Binding PackageName}" Width="2*" />
                                     <DataGridTextColumn Header="Version code" Binding="{Binding VersionCode}" Width="*" />
-                                    <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
                                     <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>

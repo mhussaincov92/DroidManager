@@ -3,6 +3,9 @@ using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using System.Windows.Automation.Peers;
 using System.Windows.Data;
@@ -56,6 +59,52 @@ public partial class MainWindow : Window
 
         DataContext = this;
         Loaded += async (_, _) => await RefreshDevicesAsync();
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        {
+            return;
+        }
+
+        if (key == Key.Tab)
+        {
+            var direction = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? -1 : 1;
+            var count = MainSections.Items.Count;
+            var nextIndex = (MainSections.SelectedIndex + direction + count) % count;
+
+            MainSections.SelectedIndex = nextIndex;
+            e.Handled = true;
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                if (MainSections.ItemContainerGenerator.ContainerFromIndex(nextIndex) is TabItem tab)
+                {
+                    tab.Focus();
+                }
+                else
+                {
+                    MainSections.Focus();
+                }
+            }));
+            return;
+        }
+
+        if (MainSections.SelectedIndex == 1 && key is Key.PageUp or Key.PageDown)
+        {
+            var direction = key == Key.PageDown ? 1 : -1;
+            var nextIndex = (PackageTypeTabs.SelectedIndex + direction + PackageTypeTabs.Items.Count)
+                % PackageTypeTabs.Items.Count;
+            PackageTypeTabs.SelectedIndex = nextIndex;
+            e.Handled = true;
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                (nextIndex == 0 ? UserPackagesGrid : SystemPackagesGrid).Focus();
+            }));
+        }
     }
 
     private void PackageSearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
