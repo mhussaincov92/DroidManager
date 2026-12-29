@@ -79,6 +79,15 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(loadAppsButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(loadAppsButton.Current.HelpText));
 
+        var loadDetailsButton = FindByName(window, "Read details for the selected Android app");
+        Assert.Equal(ControlType.Button, loadDetailsButton.Current.ControlType);
+        Assert.True(loadDetailsButton.Current.IsKeyboardFocusable);
+        Assert.False(loadDetailsButton.Current.IsEnabled, "App details must stay unavailable until an inventory row is selected.");
+        Assert.False(string.IsNullOrWhiteSpace(loadDetailsButton.Current.HelpText));
+
+        var packageDetailsStatus = FindByAutomationId(window, "PackageDetailsStatus");
+        Assert.False(string.IsNullOrWhiteSpace(packageDetailsStatus.Current.Name));
+
         var searchBox = FindByName(window, "Search installed Android apps");
         Assert.Equal(ControlType.Edit, searchBox.Current.ControlType);
         Assert.True(searchBox.Current.IsKeyboardFocusable);
@@ -131,7 +140,9 @@ public sealed class MainWindowAccessibilityTests
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.Contains("Package type", packageHeaders);
+        Assert.Contains("App name", packageHeaders);
         Assert.Contains("Package name", packageHeaders);
+        Assert.Contains("Version code", packageHeaders);
         Assert.Contains("APK path", packageHeaders);
         Assert.Contains("Android UID", packageHeaders);
     }
