@@ -112,7 +112,12 @@ public sealed class MainWindowAccessibilityTests
         AssertPackageGridHeaders(userPackagesGrid);
 
         ((SelectionItemPattern)systemAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Assert.False(loadDetailsButton.Current.IsEnabled, "Switching to an empty package category must disable the selected-app details action.");
+        Assert.True(loadDetailsButton.Current.IsEnabled, "The selected-app details action must remain enabled when a category has no selected row so keyboard and screen-reader users can still reach it.");
+        Assert.True(loadDetailsButton.Current.IsKeyboardFocusable, "The selected-app details action must remain keyboard focusable after switching categories.");
+        ((InvokePattern)loadDetailsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "PackageDetailsStatus", "No app selected"),
+            "Invoking details without a selected row must explain how to continue.");
         var systemPackagesGrid = FindByName(window, "System-installed Android applications");
         Assert.Equal(ControlType.DataGrid, systemPackagesGrid.Current.ControlType);
         AssertPackageGridHeaders(systemPackagesGrid);
