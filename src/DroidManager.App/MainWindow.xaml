@@ -55,9 +55,7 @@
                     <TextBlock x:Name="ConnectionStatusText"
                                Text="Not checked yet. Select Refresh devices to scan."
                                Margin="0,4,12,0"
-                               AutomationProperties.Name="Device connection status"
                                AutomationProperties.AutomationId="DeviceConnectionStatus"
-                               Tag="Device connection status"
                                AutomationProperties.LiveSetting="Polite"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -131,10 +129,9 @@
                                Text="No package inventory loaded. Select a device on the Devices tab, then choose Load installed apps."
                                Margin="0,0,0,8"
                                TextWrapping="Wrap"
-                               AutomationProperties.Name="Installed apps status"
                                AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.AutomationId="InstalledAppsStatus"
-                               Tag="Installed apps status" />
+                               AutomationProperties.AutomationId="InstalledAppsStatus" />
                     <DataGrid x:Name="PackagesGrid"
                               Grid.Row="2"
                               ItemsSource="{Binding Packages}"
@@ -177,8 +174,7 @@
                    Margin="0,12,0,0"
                    TextWrapping="Wrap"
                    AutomationProperties.LiveSetting="Polite"
-                   AutomationProperties.Name="Application status"
                    AutomationProperties.AutomationId="ApplicationStatus"
-                   Tag="Application status" />
+                   AutomationProperties.AutomationId="ApplicationStatus" />
     </Grid>
 </Window>
