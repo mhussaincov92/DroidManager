@@ -39,7 +39,7 @@ public sealed class MainWindowAccessibilityTests
         var expectedTabs = new[]
         {
             "Devices",
-            "Installed apps, planned",
+            "Installed apps",
             "APK backup, planned",
             "Restore, planned",
             "Debloat, planned",
@@ -71,12 +71,57 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Model", actualHeaders);
         Assert.Contains("Product", actualHeaders);
 
+        var installedAppsTab = FindByName(sections, "Installed apps");
+        ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+        var loadAppsButton = FindByName(window, "Load installed apps for the selected Android device");
+        Assert.Equal(ControlType.Button, loadAppsButton.Current.ControlType);
+        Assert.True(loadAppsButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(loadAppsButton.Current.HelpText));
+
+        var packagesGrid = FindByName(window, "Installed Android applications");
+        Assert.Equal(ControlType.DataGrid, packagesGrid.Current.ControlType);
+        var packageHeaders = packagesGrid.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
+            .Cast<AutomationElement>()
+            .Select(element => element.Current.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("Package type", packageHeaders);
+        Assert.Contains("Package name", packageHeaders);
+        Assert.Contains("APK path", packageHeaders);
+        Assert.Contains("Android UID", packageHeaders);
+
+        ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        var packageStatus = FindByName(window, "Installed apps status");
+        Assert.True(
+            WaitForText(packageStatus, "No device selected"),
+            "The app inventory must explain that a device must be selected before querying packages.");
+
         var connectionStatus = FindByName(window, "Device connection status");
         var applicationStatus = FindByName(window, "Application status");
         Assert.Equal("Application status", applicationStatus.Current.Name);
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
+    }
+
+    private static bool WaitForText(AutomationElement element, string text)
+    {
+        var timeout = Stopwatch.StartNew();
+
+        while (timeout.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            if (element.Current.HelpText.Contains(text, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            Thread.Sleep(100);
+        }
+
+        return element.Current.HelpText.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertAboutWindowIsAccessible(AutomationElement aboutButton)

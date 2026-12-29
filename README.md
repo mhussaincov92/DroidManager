@@ -4,7 +4,7 @@
 
 DroidManager connects to Android phones over ADB. Its priorities are app inventory, complete APK backup (including split APKs), reliable reinstall/restore, and cautious package management.
 
-> **Status: early development.** The current application implements read-only ADB device discovery, a manual GitHub Releases update check and an About screen. It does not yet export APKs, restore apps or change packages. No stable GitHub Release has been published yet.
+> **Status: early development.** The current application supports read-only device discovery and a basic installed-app inventory, plus a manual GitHub Releases update check and About screen. APK backup, restore and package changes are not implemented. No stable GitHub Release has been published yet.
 
 ## Principles
 
@@ -30,10 +30,10 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 
 | Area | Capability | Status |
 |---|---|---|
-| Device connection | Detect ADB, list devices and explain connection state | Implemented: first read-only version |
-| Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; release pipeline ready, first release not yet published |
+| Device connection | Detect ADB, list devices and explain connection state | Implemented: read-only |
+| Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; first release not yet published |
 | About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
-| Installed apps | Read-only package inventory and package details | Planned |
+| Installed apps | Read-only package names, APK paths, UIDs and system/user classification for one selected authorised device | Implemented: basic inventory |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
 | Restore | Verify backups and reinstall one APK or a complete split set | Planned |
@@ -41,6 +41,12 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | Debloat | Disable, uninstall for user, and restore where Android permits | Planned |
 | Recommendations | Independent community database adapters | Planned |
 | History | Local audit trail of scans, exports, installs and changes | Planned |
+
+## Installed apps
+
+Open **Devices** and select one authorised device row. Open **Installed apps** and choose **Load installed apps for selected device**. DroidManager runs read-only Package Manager queries, pins both commands to the selected serial with ADB's `-s` option, and displays package type, package name, APK path and Android UID.
+
+The list is intentionally basic for now. App labels, version details, installer information and enabled state are later inventory work. The package scan does not install, remove, enable or disable anything.
 
 ## Updates and releases
 
@@ -57,7 +63,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The automated tests check the window and control names, keyboard focusability, tab names, data-grid headers, live-region announcement events. They also open the About screen and inspect its accessible information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the no-device-selected message, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 
@@ -79,7 +85,7 @@ dotnet build .\DroidManager.sln -c Release
 dotnet run --project .\src\DroidManager.App\DroidManager.App.csproj
 ```
 
-ADB must be installed separately and available on `PATH`, or selected in a future Settings page. The current preview runs only `adb devices -l`. It does not install, remove, disable, enable or otherwise change anything on the phone.
+ADB must be installed separately and available on `PATH`, or in an Android SDK location detected by DroidManager. The application runs `adb devices -l` for discovery and only queries installed packages after the user selects an authorised device. It does not install, remove, disable, enable or otherwise change anything on the phone.
 
 ## APK backup layout
 

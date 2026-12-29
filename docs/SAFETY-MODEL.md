@@ -2,7 +2,7 @@
 
 ## Default posture
 
-The first implementation is read-only. It may invoke `adb devices -l` to discover devices. It does not install, uninstall, disable, enable, push, pull or change packages.
+The application is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use `adb -s <serial> shell pm list packages` to read package inventory. It does not install, uninstall, disable, enable, push, pull or change packages.
 
 ## Requirements before package changes are implemented
 
@@ -24,7 +24,8 @@ APK backup saves installer files, not app-private data. Restoring an APK does no
 ## ADB process execution
 
 - Resolve `adb.exe` from an explicit user setting, Android SDK environment variables or `PATH`.
-- Use `ProcessStartInfo.ArgumentList`; never concatenate untrusted values into a shell command.
+- Pass each command argument separately through `ProcessStartInfo.ArgumentList`; never concatenate untrusted values into a shell command.
+- Package queries must pin the selected device using ADB's `-s` argument; never rely on whichever device ADB happens to choose.
 - Apply timeouts and cancellation.
 - Capture stdout and stderr separately.
 - Do not log private APK contents or unnecessary device identifiers.

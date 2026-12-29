@@ -11,11 +11,11 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 `MainWindowAccessibilityTests` launches the built `DroidManager.exe` and checks:
 
 - The main window's accessible name and control type.
-- Named, keyboard-focusable buttons for refresh, update checking and About.
+- Named, keyboard-focusable buttons for refresh, update checking, About and installed-app loading.
 - A named, focusable tabs control and the accessible name/role of every tab.
-- The connected-device grid's accessible name, role and help text.
-- The names of all four data-grid column headers.
-- A UI Automation live-region announcement event when the connection status changes.
+- The connected-device grid's accessible name, role, help text and column headers.
+- The installed-package grid's accessible name, role and column headers.
+- A clear status message when the user requests an inventory without selecting a device.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
 
@@ -26,11 +26,12 @@ The test is Windows-only and requires an interactive desktop. It is run in its o
 As features are added, write UIA tests for the user-visible workflow:
 
 1. Device inventory: row/column semantics, selected device, offline/unauthorised states and refresh focus retention.
-2. APK export: app selection, base/split file list, progress announcement, completion summary and actionable errors.
-3. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
-4. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.
-5. Debloat: expose provider source/disagreement, mark protected packages, explain exact action and undo path, and make Cancel the safe default.
-6. History: read action, target, timestamp and result in a properly labelled table.
+2. Installed-app inventory: accessible search/filter, app detail labels, version/installer information and refresh announcement.
+3. APK export: app selection, base/split file list, progress announcement, completion summary and actionable errors.
+4. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
+5. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.
+6. Debloat: expose provider source/disagreement, mark protected packages, explain exact action and undo path, and make Cancel the safe default.
+7. History: read action, target, timestamp and result in a properly labelled table.
 
 Do not assert only that controls exist. Assert the semantic information NVDA depends on: names, roles, descriptions, states, relationships, header context, focus, and event announcements.
 

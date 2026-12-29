@@ -7,7 +7,28 @@ internal sealed class AdbCli
 {
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(20);
 
-    public async Task<AdbCommandResult> RunDevicesAsync(CancellationToken cancellationToken = default)
+    public Task<AdbCommandResult> RunDevicesAsync(CancellationToken cancellationToken = default) =>
+        RunAsync(["devices", "-l"], cancellationToken);
+
+    public Task<AdbCommandResult> RunPackagesAsync(
+        string serial,
+        bool includeSystemPackages,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        var packageFilter = includeSystemPackages ? "-s" : "-3";
+        return RunAsync(
+            ["-s", serial, "shell", "pm", "list", "packages", packageFilter, "-f", "-U"],
+            cancellationToken);
+    }
+
+    private async Task<AdbCommandResult> RunAsync(
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken)
     {
         var executable = FindAdbExecutable();
         if (executable is null)
@@ -27,8 +48,11 @@ internal sealed class AdbCli
             RedirectStandardError = true,
             CreateNoWindow = true
         };
-        startInfo.ArgumentList.Add("devices");
-        startInfo.ArgumentList.Add("-l");
+
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         using var process = new Process { StartInfo = startInfo };
         try

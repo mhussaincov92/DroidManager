@@ -84,10 +84,10 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0"
-                               Text="Connected devices"
-                               FontSize="17"
-                               FontWeight="SemiBold"
-                               Margin="0,0,0,10" />
+                               Text="Select one authorised device below before loading its installed apps."
+                               FontSize="15"
+                               Margin="0,0,0,10"
+                               TextWrapping="Wrap" />
                     <DataGrid x:Name="DevicesGrid"
                               Grid.Row="1"
                               ItemsSource="{Binding Devices}"
@@ -100,7 +100,7 @@
                               GridLinesVisibility="Horizontal"
                               AutomationProperties.Name="Connected Android devices"
                               AutomationProperties.AutomationId="ConnectedDevicesGrid"
-                              AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Use the arrow keys to review rows and columns.">
+                              AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Select one authorised row before reading installed apps. Use arrow keys to review rows and columns.">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Device serial" Binding="{Binding Serial}" Width="2*" />
                             <DataGridTextColumn Header="Connection state" Binding="{Binding State}" Width="*" />
@@ -110,8 +110,50 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps, planned" AutomationProperties.AutomationId="InstalledAppsTab" Focusable="True" IsTabStop="True">
-                <TextBlock Text="Planned: read-only installed-app inventory." Margin="16" />
+            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps" AutomationProperties.AutomationId="InstalledAppsTab" Focusable="True" IsTabStop="True">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button x:Name="LoadInstalledAppsButton"
+                                Content="Load installed apps for selected device"
+                                Click="LoadInstalledAppsButton_Click"
+                                AutomationProperties.Name="Load installed apps for the selected Android device"
+                                AutomationProperties.AutomationId="LoadInstalledAppsButton"
+                                AutomationProperties.HelpText="Select one authorised device on the Devices tab first. Reads package information only; it does not change the phone." />
+                    </StackPanel>
+                    <TextBlock x:Name="PackagesStatusText"
+                               Grid.Row="1"
+                               Text="No package inventory loaded. Select a device on the Devices tab, then choose Load installed apps."
+                               Margin="0,0,0,8"
+                               TextWrapping="Wrap"
+                               AutomationProperties.Name="Installed apps status"
+                               AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="InstalledAppsStatus" />
+                    <DataGrid x:Name="PackagesGrid"
+                              Grid.Row="2"
+                              ItemsSource="{Binding Packages}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              SelectionMode="Single"
+                              SelectionUnit="FullRow"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              AutomationProperties.Name="Installed Android applications"
+                              AutomationProperties.AutomationId="InstalledPackagesGrid"
+                              AutomationProperties.HelpText="Read-only package inventory. Package type distinguishes system apps from user apps.">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
+                            <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
+                            <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
+                            <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
             </TabItem>
             <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: export base APKs and every installed split into readable app folders." Margin="16" TextWrapping="Wrap" />

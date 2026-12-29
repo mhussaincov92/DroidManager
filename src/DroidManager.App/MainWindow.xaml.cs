@@ -13,8 +13,10 @@ public partial class MainWindow : Window
     private readonly AdbCli _adb = new();
     private bool _isRefreshing;
     private bool _isCheckingForUpdates;
+    private bool _isLoadingPackages;
 
     public ObservableCollection<AndroidDevice> Devices { get; } = new();
+    public ObservableCollection<InstalledPackage> Packages { get; } = new();
 
     public MainWindow()
     {
@@ -43,12 +45,100 @@ public partial class MainWindow : Window
         await CheckForUpdatesAsync();
     }
 
+    private async void LoadInstalledAppsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadInstalledAppsAsync();
+    }
+
     private static void SetLiveText(System.Windows.Controls.TextBlock target, string value)
     {
         target.Text = value;
+        System.Windows.Automation.AutomationProperties.SetHelpText(target, value);
         var peer = UIElementAutomationPeer.FromElement(target)
             ?? UIElementAutomationPeer.CreatePeerForElement(target);
         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private async Task LoadInstalledAppsAsync()
+    {
+        if (_isLoadingPackages)
+        {
+            return;
+        }
+
+        if (_isRefreshing)
+        {
+            SetLiveText(PackagesStatusText, "Wait for the device scan to finish before loading installed apps.");
+            return;
+        }
+
+        if (DevicesGrid.SelectedItem is not AndroidDevice device)
+        {
+            SetLiveText(PackagesStatusText, "No device selected. Open the Devices tab and select one authorised device first.");
+            SetLiveText(FooterStatusText, "Installed apps were not loaded because no device is selected.");
+            return;
+        }
+
+        if (!device.IsAuthorised)
+        {
+            SetLiveText(PackagesStatusText, $"The selected device is {device.State}. Authorise it with USB debugging before loading apps.");
+            SetLiveText(FooterStatusText, "Installed apps were not loaded because the selected device is not authorised.");
+            return;
+        }
+
+        _isLoadingPackages = true;
+        Packages.Clear();
+        SetLiveText(PackagesStatusText, $"Reading installed apps from {device.DisplayModel}…");
+        SetLiveText(FooterStatusText, "Running read-only Android package queries for the selected device.");
+
+        try
+        {
+            var userResult = await _adb.RunPackagesAsync(device.Serial, includeSystemPackages: false);
+            if (!userResult.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(userResult.StandardError)
+                        ? "ADB could not read user-installed packages."
+                        : userResult.StandardError);
+            }
+
+            var systemResult = await _adb.RunPackagesAsync(device.Serial, includeSystemPackages: true);
+            if (!systemResult.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(systemResult.StandardError)
+                        ? "ADB could not read system packages."
+                        : systemResult.StandardError);
+            }
+
+            var found = AdbPackagesParser.Parse(userResult.StandardOutput, isSystem: false)
+                .Concat(AdbPackagesParser.Parse(systemResult.StandardOutput, isSystem: true))
+                .OrderBy(package => package.PackageName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(package => package.IsSystem)
+                .ToArray();
+
+            foreach (var package in found)
+            {
+                Packages.Add(package);
+            }
+
+            var userCount = found.Count(package => !package.IsSystem);
+            var systemCount = found.Length - userCount;
+            SetLiveText(PackagesStatusText,
+                $"Loaded {found.Length} packages: {userCount} user apps and {systemCount} system apps from {device.DisplayModel}.");
+            SetLiveText(FooterStatusText,
+                $"Read-only package scan complete for {device.Serial}. No apps were installed, removed, disabled or changed.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            Packages.Clear();
+            SetLiveText(PackagesStatusText, $"Could not load installed apps: {ex.Message}");
+            SetLiveText(FooterStatusText, "Package scan failed. No changes were made to the Android device.");
+        }
+        finally
+        {
+            _isLoadingPackages = false;
+        }
     }
 
     private async Task CheckForUpdatesAsync()
@@ -127,8 +217,13 @@ public partial class MainWindow : Window
 
     private async Task RefreshDevicesAsync()
     {
-        if (_isRefreshing)
+        if (_isRefreshing || _isLoadingPackages)
         {
+            if (_isLoadingPackages)
+            {
+                SetLiveText(FooterStatusText, "Wait for the installed-app scan to finish before refreshing the device list.");
+            }
+
             return;
         }
 
@@ -144,6 +239,7 @@ public partial class MainWindow : Window
                 SetLiveText(ConnectionStatusText, result.StandardError);
                 SetLiveText(FooterStatusText, "Device scan did not complete. No changes were made to the phone.");
                 Devices.Clear();
+                Packages.Clear();
                 return;
             }
 
@@ -153,6 +249,10 @@ public partial class MainWindow : Window
             {
                 Devices.Add(device);
             }
+
+            Packages.Clear();
+            SetLiveText(PackagesStatusText,
+                "Device list refreshed. Select an authorised device, then load its installed apps.");
 
             var authorised = found.Count(device => device.IsAuthorised);
             var other = found.Count - authorised;

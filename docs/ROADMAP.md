@@ -8,22 +8,21 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Native WPF app shell; no WebView2 or browser runtime.
 - [x] Read-only ADB device discovery.
 - [x] Unit tests for parsing `adb devices -l` output.
-- [x] Windows UI Automation test project and first real-app accessibility test.
+- [x] Windows UI Automation test project and real-app accessibility tests.
 - [x] Free GitHub Actions jobs for unit tests, UIA checks and x64/ARM64 preview artifacts.
 - [x] Manual GitHub Releases update check with version comparison and architecture-specific downloads.
 - [x] Accessible About window with version, developer and copyright details.
 - [x] Tag-triggered GitHub Release workflow that packages self-contained x64 and ARM64 ZIP downloads.
-- [ ] Confirm CI passes on the expanded UI Automation test.
+- [x] CI passes for unit tests, UI Automation and both preview architectures.
 - [ ] Complete manual NVDA test on Windows x64 and Windows ARM64.
 
 ## P1 — Device and package inventory
 
 - [ ] ADB executable discovery and user-configurable path.
-- [ ] Device selection and multiple-device safety.
-- [ ] Read-only package inventory for current Android user.
-- [ ] Separate user-installed and preloaded/system package views.
-- [ ] Package detail panel: label, package ID, version, installer, APK paths and enabled state.
-- [ ] Export inventory as JSON and accessible CSV.
+- [x] Select one authorised device for package queries; pass its serial explicitly to ADB.
+- [x] Basic read-only package inventory: package name, APK path, UID and system/user classification.
+- [ ] Package detail panel: app label, version, installer and enabled state.
+- [ ] Search, filter and export inventory as JSON or accessible CSV.
 
 ## P2 — APK backup library
 
