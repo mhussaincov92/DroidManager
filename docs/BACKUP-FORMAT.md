@@ -1,5 +1,7 @@
 # APK backup format (planned)
 
+The first implementation step is installed-APK discovery. DroidManager now parses `pm path` output, preserves all reported split filenames and source paths, requires exactly one `base.apk`, and rejects unsafe paths or filename collisions. File copying, manifest generation and checksum writing are not implemented yet.
+
 ## Folder layout
 
 ```text

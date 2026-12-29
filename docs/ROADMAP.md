@@ -41,6 +41,7 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 
 ## P2 — APK backup library
 
+- [x] Read the selected app's installed APK paths with serial-pinned `pm path`; preserve base/split filenames and reject ambiguous or unsafe sets.
 - [ ] Export an app's base APK and every installed split APK.
 - [ ] Use readable folders: `output/<device-alias>/<app-name> [<package-id>]/`.
 - [ ] Preserve split names where possible and record original source paths.

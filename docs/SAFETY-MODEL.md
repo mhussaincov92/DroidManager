@@ -35,6 +35,13 @@ The following requirements apply to future APK restore, disable, uninstall and o
 - Protect core system, settings, system UI, launcher/setup, permission controller, package installer, telephony, emergency, accessibility, input-method, backup and update components by default.
 - Treat unknown or conflicting entries as **Review required**, not safe to remove.
 
+## APK source discovery
+
+- Discover the selected package's installer APK set using `pm path` on the explicitly selected device with `adb -s <serial>`.
+- Preserve the base and split APK source paths; require exactly one `base.apk`.
+- Reject relative paths, traversal segments, non-APK entries, duplicate paths and Windows filename collisions rather than guessing.
+- Discovery alone does not copy any APK files and must not be described as a completed backup.
+
 ## Backup and restore limits
 
 APK backup saves installer files, not app-private data. Restoring an APK does not restore accounts, local databases, files in protected app storage or login state. A successful APK export must include the base APK and every required installed split. A partial export must be marked failed and must not be offered as a complete restore point.

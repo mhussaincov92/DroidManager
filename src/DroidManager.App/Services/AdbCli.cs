@@ -53,6 +53,24 @@ internal sealed class AdbCli
             cancellationToken);
     }
 
+    public Task<AdbCommandResult> RunPackageApkPathsAsync(
+        string serial,
+        string packageName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        if (!IsSafePackageName(packageName))
+        {
+            throw new ArgumentException("A valid Android package name is required.", nameof(packageName));
+        }
+
+        return RunAsync(["-s", serial, "shell", "pm", "path", packageName], cancellationToken);
+    }
+
     public Task<AdbCommandResult> RunRuntimePermissionChangeAsync(
         string serial,
         string packageName,
@@ -211,6 +229,18 @@ internal sealed class AdbCli
             TryStop(process);
             return new AdbCommandResult(false, string.Empty, $"Could not run ADB: {ex.Message}", null);
         }
+    }
+
+    private static bool IsSafePackageName(string? packageName)
+    {
+        if (string.IsNullOrWhiteSpace(packageName))
+        {
+            return false;
+        }
+
+        return packageName.Split('.').All(segment =>
+            segment.Length > 0
+            && segment.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'));
     }
 
     private static string? FindAdbExecutable()
