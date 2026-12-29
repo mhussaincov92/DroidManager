@@ -23,7 +23,7 @@ public sealed class MainWindowAccessibilityTests
 
         var refresh = FindByName(window, "Refresh connected Android devices");
         Assert.Equal(ControlType.Button, refresh.Current.ControlType);
-        Assert.True(refresh.Current.IsKeyboardFocusable);
+        Assert.True(refresh.Current.IsKeyboardFocusable, $"The refresh button must be keyboard focusable. IsEnabled={refresh.Current.IsEnabled}; IsOffscreen={refresh.Current.IsOffscreen}; HasKeyboardFocus={refresh.Current.HasKeyboardFocus}.");
         Assert.Equal("RefreshDevicesButton", refresh.Current.AutomationId);
         Assert.False(string.IsNullOrWhiteSpace(refresh.Current.HelpText));
 

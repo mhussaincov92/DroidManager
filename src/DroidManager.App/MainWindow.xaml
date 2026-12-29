@@ -47,14 +47,17 @@
                         IsDefault="True"
                         AutomationProperties.Name="Refresh connected Android devices"
                         AutomationProperties.AutomationId="RefreshDevicesButton"
+                        Focusable="True"
+                        IsTabStop="True"
                         AutomationProperties.HelpText="Runs the read-only ADB device scan." />
             </Grid>
         </Border>
 
         <TabControl Grid.Row="2"
                     AutomationProperties.Name="DroidManager sections"
-                    AutomationProperties.AutomationId="MainSections">
-            <TabItem Header="Devices" AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesTab">
+                    AutomationProperties.AutomationId="MainSections"
+                    Focusable="True">
+            <TabItem Header="Devices" AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesTab" Focusable="True" IsTabStop="True">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -87,19 +90,19 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps, planned" AutomationProperties.AutomationId="InstalledAppsTab">
+            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps, planned" AutomationProperties.AutomationId="InstalledAppsTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: read-only installed-app inventory." Margin="16" />
             </TabItem>
-            <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab">
+            <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: export base APKs and every installed split into readable app folders." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="Restore" AutomationProperties.Name="Restore, planned" AutomationProperties.AutomationId="RestoreTab">
+            <TabItem Header="Restore" AutomationProperties.Name="Restore, planned" AutomationProperties.AutomationId="RestoreTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: verify manifests and checksums, then reinstall single APKs or split APK sets." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="Debloat" AutomationProperties.Name="Debloat, planned" AutomationProperties.AutomationId="DebloatTab">
+            <TabItem Header="Debloat" AutomationProperties.Name="Debloat, planned" AutomationProperties.AutomationId="DebloatTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: cautious, explicit and reversible package management. No automatic removal." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="History" AutomationProperties.Name="History, planned" AutomationProperties.AutomationId="HistoryTab">
+            <TabItem Header="History" AutomationProperties.Name="History, planned" AutomationProperties.AutomationId="HistoryTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: local record of scans, backups, restores and package changes." Margin="16" />
             </TabItem>
         </TabControl>
