@@ -95,7 +95,7 @@ public sealed class PackageNameLabelFormatterTests
 public sealed class PackageNameLabelFormatterKnownPackageTests
 {
     [Theory]
-    [InlineData("com.google.android.safetycore", "SafetyCore")]
+    [InlineData("com.google.android.safetycore", "Safety Core")]
     [InlineData("com.google.android.accessibility.switchaccess", "Switch Access")]
     [InlineData("com.google.android.apps.carrier.carrierwifi", "Carrier Wi-Fi")]
     [InlineData("com.android.settings", "Settings")]
@@ -117,7 +117,7 @@ public sealed class PackageNameLabelFormatterKnownPackageTests
             VersionCode: 32090);
 
         Assert.Equal(
-            "SafetyCore. System app. Package ID com.google.android.safetycore.",
+            "Safety Core. System app. Package ID com.google.android.safetycore.",
             package.ToString());
         Assert.DoesNotContain("InstalledPackage {", package.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("/data/app/", package.ToString(), StringComparison.Ordinal);

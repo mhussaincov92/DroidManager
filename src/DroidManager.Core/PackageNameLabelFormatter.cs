@@ -11,7 +11,7 @@ public static class PackageNameLabelFormatter
     private static readonly Dictionary<string, string> KnownPackageLabels =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["com.google.android.safetycore"] = "SafetyCore",
+            ["com.google.android.safetycore"] = "Safety Core",
             ["com.google.android.accessibility.switchaccess"] = "Switch Access",
             ["com.google.android.apps.carrier.carrierwifi"] = "Carrier Wi-Fi",
             ["com.google.android.gms"] = "Google Play services",
