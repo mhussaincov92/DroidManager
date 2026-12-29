@@ -16,7 +16,7 @@ public enum InstalledApkComponent
 }
 
 /// <summary>
-/// Parses the output of the read-only command "adb shell pm path <package>".
+/// Parses the output of the read-only command "adb shell pm path &lt;package&gt;".
 /// A complete install set must contain exactly one base.apk and may contain
 /// any number of split APKs.
 /// </summary>
