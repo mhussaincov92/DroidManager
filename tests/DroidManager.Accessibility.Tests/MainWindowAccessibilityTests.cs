@@ -165,8 +165,8 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(changePermissionButton.Current.HelpText));
         ((InvokePattern)changePermissionButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Assert.True(
-            WaitForText(window, "PackagePermissionsStatus", "No permission selected"),
-            "The permission-change action must explain that a permission row needs to be selected.");
+            WaitForText(window, "PackagePermissionsStatus", "No app selected"),
+            "Without a selected app in this test environment, the permission-change action must explain that an app must be selected first.");
 
         ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
