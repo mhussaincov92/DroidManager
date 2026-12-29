@@ -108,6 +108,7 @@ public sealed class MainWindowAccessibilityTests
         AssertPackageGridHeaders(userPackagesGrid);
 
         ((SelectionItemPattern)systemAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        Assert.False(loadDetailsButton.Current.IsEnabled, "Switching to an empty package category must disable the selected-app details action.");
         var systemPackagesGrid = FindByName(window, "System-installed Android applications");
         Assert.Equal(ControlType.DataGrid, systemPackagesGrid.Current.ControlType);
         AssertPackageGridHeaders(systemPackagesGrid);
