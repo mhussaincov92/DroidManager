@@ -273,6 +273,29 @@ public partial class MainWindow : Window
         return true;
     }
 
+    private async Task<InstalledPackageDetails> ReadSelectedPackageDetailsAsync(
+        AndroidDevice device,
+        InstalledPackage package,
+        CancellationToken cancellationToken)
+    {
+        var result = await _adb.RunPackageDetailsAsync(device.Serial, package.PackageName, cancellationToken);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(result.StandardError)
+                    ? "Android could not return the app version details needed to verify this backup."
+                    : result.StandardError);
+        }
+
+        var details = AdbPackageDetailsParser.Parse(result.StandardOutput);
+        if (details.VersionCode is null)
+        {
+            throw new InvalidOperationException("Android did not report a version code. DroidManager cannot verify that the app stayed on the same version during export, so the backup was stopped.");
+        }
+
+        return details;
+    }
+
     private async Task<IReadOnlyList<InstalledApkPath>> ReadSelectedApkPathsAsync(
         AndroidDevice device,
         InstalledPackage package,
@@ -365,7 +388,11 @@ public partial class MainWindow : Window
         {
             ApkBackupFiles.Clear();
             _apkBackupPackageName = null;
-            SetLiveText(ApkBackupStatusText, $"Checking the installed APK set for {package.DisplayLabel} before export…");
+            SetLiveText(ApkBackupStatusText, $"Checking the installed app version and APK set for {package.DisplayLabel} before export…");
+
+            var initialDetails = await ReadSelectedPackageDetailsAsync(device, package, cancellation.Token);
+            EnsureBackupSelectionStillMatches(device, package);
+            var backupAppLabel = initialDetails.AppLabel ?? package.DisplayLabel;
 
             var expectedApks = await ReadSelectedApkPathsAsync(device, package, cancellation.Token);
             EnsureBackupSelectionStillMatches(device, package);
@@ -400,7 +427,7 @@ public partial class MainWindow : Window
 
             var outputRoot = Path.GetFullPath(folderDialog.FolderName);
             var safeDeviceAlias = SafeWindowsFolderName(device.DisplayModel, "Android device");
-            var safeAppName = SafeWindowsFolderName(package.DisplayLabel, "Android app");
+            var safeAppName = SafeWindowsFolderName(backupAppLabel, "Android app");
             var deviceDirectory = Path.Combine(outputRoot, safeDeviceAlias);
             Directory.CreateDirectory(deviceDirectory);
 
@@ -448,6 +475,13 @@ public partial class MainWindow : Window
             EnsureBackupSelectionStillMatches(device, package);
             SetLiveText(ApkBackupStatusText, "All APK files were copied. Checking that Android's installed APK set has not changed…");
 
+            var finalDetails = await ReadSelectedPackageDetailsAsync(device, package, cancellation.Token);
+            if (initialDetails.VersionCode != finalDetails.VersionCode
+                || !string.Equals(initialDetails.VersionName, finalDetails.VersionName, StringComparison.Ordinal))
+            {
+                throw new IOException("The app version changed during the copy. The export has been cancelled so it cannot mix files from different app versions.");
+            }
+
             var finalApks = await ReadSelectedApkPathsAsync(device, package, cancellation.Token);
             if (!SameApkSet(expectedApks, finalApks))
             {
@@ -460,9 +494,9 @@ public partial class MainWindow : Window
             await ApkBackupManifestWriter.WriteAsync(
                 stagingDirectory,
                 package.PackageName,
-                package.DisplayLabel,
-                package.VersionName,
-                package.VersionCode,
+                backupAppLabel,
+                initialDetails.VersionName,
+                initialDetails.VersionCode,
                 safeDeviceAlias,
                 device.DisplayModel,
                 expectedApks,
@@ -476,7 +510,7 @@ public partial class MainWindow : Window
 
             SetLiveText(
                 ApkBackupStatusText,
-                $"APK backup complete for {package.DisplayLabel}. Saved {expectedApks.Count} file(s), including every reported split. The manifest and SHA-256 checksums were written. Folder: {finalDirectory}. App-private data and login sessions are not included.");
+                $"APK backup complete for {backupAppLabel}. Saved {expectedApks.Count} file(s), including every reported split. The manifest and SHA-256 checksums were written. Folder: {finalDirectory}. App-private data and login sessions are not included.");
             SetLiveText(FooterStatusText, $"Completed APK-only backup for {package.PackageName}. No app settings or private data were copied.");
         }
         catch (OperationCanceledException)
