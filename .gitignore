@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.vscode/
+
+# Local user settings
+*.user
+*.suo
+*.cache
+
+# APK backups and device exports must never be committed
+output/
+backups/
+*.apk
+*.apks
+
+# IDE and OS files
+.DS_Store
+Thumbs.db
