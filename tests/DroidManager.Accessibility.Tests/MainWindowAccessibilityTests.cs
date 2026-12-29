@@ -110,7 +110,10 @@ public sealed class MainWindowAccessibilityTests
 
         var connectionStatus = FindByAutomationId(window, "DeviceConnectionStatus");
         var applicationStatus = FindByAutomationId(window, "ApplicationStatus");
-        Assert.StartsWith("Application status:", applicationStatus.Current.Name);
+        Assert.Contains(
+            "Installed apps were not loaded because no device is selected.",
+            applicationStatus.Current.Name,
+            StringComparison.OrdinalIgnoreCase);
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
