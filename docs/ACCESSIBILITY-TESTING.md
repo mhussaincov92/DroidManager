@@ -17,7 +17,7 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - Separate User apps and System apps tabs with accessible names, tab roles and keyboard focus.
 - The two read-only package grids' accessible names, help text, roles and column headers.
 - A keyboard-focusable search field with a clear help text explaining that it filters both tabs by package name, APK path or UID.
-- A selected-app details button that remains unavailable until a package row is selected, with a polite status region for the result.
+- A keyboard-reachable selected-app details button at all times; activating it without a selected row announces that an app must be selected, and successful or failed reads are reported through a polite status region.
 - A clear status message when the user requests an inventory without selecting a device.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
