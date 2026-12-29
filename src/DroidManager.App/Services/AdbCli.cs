@@ -239,6 +239,9 @@ internal sealed class AdbCli
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var commandTimeout = timeoutOverride ?? CommandTimeout;
+            var timeoutDescription = commandTimeout >= TimeSpan.FromMinutes(1)
+                ? $"{commandTimeout.TotalMinutes:0.#} minute(s)"
+                : $"{commandTimeout.TotalSeconds:0} seconds";
             timeout.CancelAfter(commandTimeout);
 
             try
@@ -251,7 +254,7 @@ internal sealed class AdbCli
                 return new AdbCommandResult(
                     false,
                     string.Empty,
-                    $"ADB did not respond within {commandTimeout.TotalMinutes:0.#} minute(s).",
+                    $"ADB did not respond within {timeoutDescription}.",
                     null);
             }
 
