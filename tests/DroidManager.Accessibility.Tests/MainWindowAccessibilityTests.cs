@@ -106,7 +106,8 @@ public sealed class MainWindowAccessibilityTests
         Assert.Equal(ControlType.Tab, packageTabs.Current.ControlType);
         Assert.Contains("Ctrl+PageDown", packageTabs.Current.HelpText, StringComparison.Ordinal);
         var installedAppsKeyboardHelp = FindByAutomationId(window, "InstalledAppsKeyboardHelp");
-        Assert.Contains("Ctrl+Tab", installedAppsKeyboardHelp.Current.Name, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+Tab", installedAppsKeyboardHelp.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+PageDown", installedAppsKeyboardHelp.Current.HelpText, StringComparison.Ordinal);
         var userAppsTab = FindByName(packageTabs, "User apps");
         Assert.Equal(ControlType.TabItem, userAppsTab.Current.ControlType);
         Assert.True(userAppsTab.Current.IsKeyboardFocusable);
