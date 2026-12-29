@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 
 namespace DroidManager.App.Services;
 
@@ -63,6 +64,7 @@ internal sealed class AdbCli
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
+            TryStop(process);
             return new AdbCommandResult(false, string.Empty, $"Could not run ADB: {ex.Message}", null);
         }
     }
