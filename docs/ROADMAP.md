@@ -42,13 +42,14 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 ## P2 — APK backup library
 
 - [x] Read the selected app's installed APK paths with serial-pinned `pm path`; preserve base/split filenames and reject ambiguous or unsafe sets.
-- [ ] Export an app's base APK and every installed split APK.
-- [ ] Use readable folders: `output/<device-alias>/<app-name> [<package-id>]/`.
-- [ ] Preserve split names where possible and record original source paths.
-- [ ] Write `manifest.json`, `backup-info.txt` and SHA-256 checksums.
-- [ ] Detect partial, empty or changing APK sets and fail safely.
+- [x] Export one selected app's base APK and every installed split APK using serial-pinned ADB pulls.
+- [x] Use readable folders based on device model and app label/package; avoid serial numbers in folder names by default.
+- [x] Preserve split names and record original source paths.
+- [x] Write `manifest.json`, `backup-info.txt` and SHA-256 checksums.
+- [x] Detect partial, empty, mismatched or changing APK sets and fail safely.
+- [ ] Validate APK copying and backup contents on physical Android devices and OEM builds.
 - [ ] Browse and search local backups without a connected phone.
-- [ ] Avoid storing device serial numbers unless the user explicitly chooses to include them.
+- [x] Avoid storing device serial numbers in the default backup folder or manifest.
 
 ## P3 — Restore
 

@@ -1,6 +1,6 @@
-# APK backup format (planned)
+# APK backup format
 
-The first implementation step is installed-APK discovery. DroidManager now parses `pm path` output, preserves all reported split filenames and source paths, requires exactly one `base.apk`, and rejects unsafe paths or filename collisions. File copying, manifest generation and checksum writing are not implemented yet.
+DroidManager exports one selected app at a time. It discovers the base and split APK paths with `pm path`, copies each file using a serial-pinned ADB pull, checks that the installed file set has not changed, and writes a complete versioned manifest, a human-readable information file and SHA-256 checksums. The final backup folder is published only after those steps succeed. Physical-device validation remains pending.
 
 ## Folder layout
 
@@ -20,7 +20,7 @@ output/
 
 ## Manifest fields
 
-The manifest is expected to record:
+The manifest records:
 
 - Format identifier and format version.
 - Export timestamp in UTC.
@@ -29,6 +29,7 @@ The manifest is expected to record:
 - Device alias, manufacturer, model, Android release and SDK level where available.
 - Every APK filename, its original on-device path, role (`base` or `split`), size and SHA-256 digest.
 - Whether the set was completely exported and verified.
+- The device serial number is intentionally omitted by default.
 - DroidManager version that created the backup.
 
 ## Restore rules

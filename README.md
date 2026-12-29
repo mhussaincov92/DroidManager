@@ -4,7 +4,7 @@
 
 DroidManager connects to Android phones over ADB. Its priorities are app inventory, complete APK backup (including split APKs), reliable reinstall/restore, and cautious package management.
 
-> **Status: early development.** The current application supports read-only device discovery and installed-app inventory, plus a Permissions Explorer with narrowly gated, individually confirmed runtime-permission changes. APK backup, restore and package removal are not implemented. No stable GitHub Release has been published yet.
+> **Status: early development.** The current application supports read-only device discovery and installed-app inventory, a Permissions Explorer with narrowly gated and individually confirmed runtime-permission changes, and single-app APK-only export of the base APK plus reported split APKs with a manifest and SHA-256 checksums. Restore and package removal are not implemented. Physical-device validation of APK pulling remains outstanding. No stable GitHub Release has been published yet.
 
 ## Principles
 
@@ -35,8 +35,8 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
 | Installed apps | Read-only package inventory for one selected authorised device, split into User apps and System apps with shared local search, version code and selected-app version details | Implemented |
 | Permissions | Read requested permissions, install-time and per-user runtime grant states, device-reported protection metadata, individually confirmed runtime grant/revoke, and user-operated special-access Settings routes | Implemented |
-| APK backup | Export base APK and every installed split into a readable app folder | Planned |
-| Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
+| APK backup | Export one selected app's base APK and every installed split into a readable app folder | Implemented; physical-device validation pending |
+| Backup manifest | Record package/version/device details and SHA-256 hashes without storing the device serial by default | Implemented |
 | Restore | Verify backups and reinstall one APK or a complete split set | Planned |
 | Backup library | Browse and search local backups without a connected phone | Planned |
 | Debloat | Disable, uninstall for user, and restore where Android permits | Planned |
@@ -80,7 +80,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, the Permissions Explorer tab, its read, runtime-change and special-access Settings actions, keyboard reachability and no-selection messages, protection-level and permission-state grid headers including the special-access route, live-region announcement events, and About-screen information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, Permissions Explorer actions and table headers, APK backup Inspect/Create/Cancel actions and APK-list headers, keyboard reachability and no-selection messages, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 
@@ -102,15 +102,21 @@ dotnet build .\DroidManager.sln -c Release
 dotnet run --project .\src\DroidManager.App\DroidManager.App.csproj
 ```
 
-ADB must be installed separately and available on `PATH`, or in an Android SDK location detected by DroidManager. The application runs `adb devices -l` for discovery and only queries installed packages after the user selects an authorised device. APK installation, package removal and disabling are not implemented. The only device-changing action currently supported is an individually confirmed, tightly gated runtime permission grant or revoke as described above.
+ADB must be installed separately and available on `PATH`, or in an Android SDK location detected by DroidManager. The application runs `adb devices -l` for discovery and only queries installed packages after the user selects an authorised device. APK export copies installer files only; APK installation, package removal and disabling are not implemented. The only device-changing action currently supported is an individually confirmed, tightly gated runtime permission grant or revoke as described above.
 
-## APK backup layout
+## APK-only backup
 
-The intended default is:
+Load an installed-app inventory for one authorised phone, select one app in User apps or System apps, then open APK backup. Choose Inspect APK set to read the base APK and every split APK reported by Android. The table exposes the component, original filename and on-device source path.
+
+Choose Create APK backup and select a destination folder. DroidManager creates a device-model folder and an app folder without using the device serial in the path. It copies each APK with an explicit serial-pinned ADB pull command, checks that the installed APK list has not changed during the copy, calculates SHA-256 hashes, and writes manifest.json, backup-info.txt and checksums.sha256. The completed folder is published only after the files and metadata have been written. Existing app backup folders are not overwritten; a numbered folder is created instead.
+
+Use Cancel backup to stop an active copy. Incomplete staging files are removed where possible and are never reported as a completed backup. A backup contains installer APK files only; it does not contain private app data, accounts, app settings, local databases or login sessions. Physical-device validation of APK pulls remains pending.
+
+### Backup folder layout
 
 ```text
 output/
-└── moto-g55-5g/
+└── <device-model>/
     └── App name [com.example.app]/
         ├── base.apk
         ├── split_config.arm64_v8a.apk
@@ -120,7 +126,7 @@ output/
         └── checksums.sha256
 ```
 
-APK installer backup is not app-data backup: it does not preserve private app data, accounts, login sessions or app settings.
+The default path and manifest omit the device serial number. This is an APK installer backup, not an app-data backup: private app data, accounts, login sessions and app settings are not preserved.
 
 ## Safety
 

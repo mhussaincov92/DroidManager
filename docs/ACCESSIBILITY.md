@@ -38,10 +38,10 @@ The test source lives in `tests/DroidManager.Accessibility.Tests`. CI runs it on
 5. For a mapped special permission, use the Settings action by keyboard and hear that it only opens Android Settings; make no change during the first test, return to DroidManager and reload the report.
 6. Use a controlled test app/device to verify the runtime-permission confirmation reads the exact device, app, permission, user and effect; test Cancel, then verify an approved test change is re-read and accurately announced.
 7. Confirm the app explains that Package Manager grant state does not guarantee AppOps or special app access.
-7. Complete APK export using keyboard only; hear progress, completion and errors.
+7. Open APK backup, inspect the selected app's base and split APK list, choose a destination folder and export using keyboard only; hear each file's progress, completion and errors. Test Cancel during a copy when a physical test app is available.
 8. Browse a backup folder and inspect package/version/files using NVDA.
 9. Restore a single APK and a split APK set; hear the target device and exact app name before confirmation.
 10. Cancel every confirmation safely.
 11. Check at 200% Windows text scaling and high contrast.
 
-The preview now includes installed-app inventory and a guarded runtime-permission workflow. The physical-device permission confirmation and read-back pass above remains outstanding; APK backup, restore and package-management checks remain mandatory when those features are implemented.
+The preview now includes installed-app inventory, a guarded runtime-permission workflow, and single-app APK-only export with a manifest and SHA-256 checksums. Physical-device validation of permission actions and APK pulls remains outstanding; restore and package-management checks remain mandatory when those features are implemented.

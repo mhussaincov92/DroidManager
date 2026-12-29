@@ -2,7 +2,7 @@
 
 ## Default posture
 
-The default posture is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use serial-pinned ADB commands to read package inventory, package details, permission state and the device's permission catalogue. The only current device-changing operation is a single permission grant or revoke that passes the conservative eligibility checks below and is separately confirmed by the user. APK installation, package removal, package disabling, root and bypass operations are not implemented.
+The default posture is inspection-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use serial-pinned ADB commands to read package inventory, package details, permission state and the device's permission catalogue. APK backup copies installer files to the PC; it does not change Android app state. The only current permission-changing operation is a single grant or revoke that passes the conservative eligibility checks below and is separately confirmed by the user. APK installation, package removal, package disabling, root and bypass operations are not implemented.
 
 ## Permission inspection
 
@@ -35,12 +35,18 @@ The following requirements apply to future APK restore, disable, uninstall and o
 - Protect core system, settings, system UI, launcher/setup, permission controller, package installer, telephony, emergency, accessibility, input-method, backup and update components by default.
 - Treat unknown or conflicting entries as **Review required**, not safe to remove.
 
-## APK source discovery
+## APK source discovery and export
 
 - Discover the selected package's installer APK set using `pm path` on the explicitly selected device with `adb -s <serial>`.
 - Preserve the base and split APK source paths; require exactly one `base.apk`.
 - Reject relative paths, traversal segments, non-APK entries, duplicate paths and Windows filename collisions rather than guessing.
-- Discovery alone does not copy any APK files and must not be described as a completed backup.
+- Pull each reported file using a separate argument to `adb -s <serial> pull`; never interpolate package names or remote paths into a shell command.
+- Use a private staging directory and publish the final backup folder only after every APK has been copied, the remote APK set has been rechecked, and the manifest plus checksums have been written.
+- Recheck device and app selection between transfers. If the installed APK list changes, fail the export rather than combining APKs from different app versions.
+- Never overwrite an existing app backup folder. Create a numbered sibling folder instead.
+- Remove incomplete staging files on failure or cancellation where possible. A leftover `.partial` folder is not a backup and must not be offered to restore.
+- Do not store the device serial in the default folder name or manifest.
+- APK-only export does not read app-private data, accounts, databases, settings or login sessions.
 
 ## Backup and restore limits
 
