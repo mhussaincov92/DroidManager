@@ -20,7 +20,27 @@ public sealed record InstalledPackage(
     /// package identifier instead of guessing a friendly name.
     /// </summary>
     public string DisplayLabel =>
-        string.IsNullOrWhiteSpace(AppLabel) ? PackageName : AppLabel;
+        string.IsNullOrWhiteSpace(AppLabel)
+            ? PackageNameLabelFormatter.ToReadableName(PackageName)
+            : AppLabel.Trim();
+
+    public string NameSourceDisplay =>
+        string.IsNullOrWhiteSpace(AppLabel) ? "Package ID-derived" : "Android app label";
+
+    public string AccessibleSummary
+    {
+        get
+        {
+            var version = VersionCode?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                ?? "not reported";
+            return $"{DisplayLabel}. {PackageType}. {NameSourceDisplay}. Package ID {PackageName}. Version code {version}.";
+        }
+    }
+
+    public string AccessibleHelpText =>
+        string.IsNullOrWhiteSpace(AppLabel)
+            ? $"Android did not return a plain-text app label. '{DisplayLabel}' is a readable name derived from the final part of the package ID. Exact package ID: {PackageName}."
+            : $"Android app label: {AppLabel}. Exact package ID: {PackageName}.";
 }
 
 /// <summary>

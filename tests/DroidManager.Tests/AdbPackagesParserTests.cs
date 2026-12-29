@@ -21,6 +21,23 @@ public sealed class AdbPackagesParserTests
     }
 
     [Fact]
+    public void Parse_PreservesEqualsSignsInsideAndroid16ObfuscatedApkPaths()
+    {
+        const string output =
+            "package:/data/app/~~yczXti5rpMZbNy2lz0K7Dg==/com.google.android.safetycore-PEsI3byZqhVT30nmfEbpAg==/base.apk=com.google.android.safetycore uid:10371 versionCode:32090 installer=com.android.vending\\n";
+
+        var package = Assert.Single(AdbPackagesParser.Parse(output, isSystem: true));
+
+        Assert.Equal("com.google.android.safetycore", package.PackageName);
+        Assert.Equal(
+            "/data/app/~~yczXti5rpMZbNy2lz0K7Dg==/com.google.android.safetycore-PEsI3byZqhVT30nmfEbpAg==/base.apk",
+            package.ApkPath);
+        Assert.Equal(10371, package.Uid);
+        Assert.Equal(32090, package.VersionCode);
+        Assert.Equal("com.android.vending", package.InstallerPackageName);
+    }
+
+    [Fact]
     public void Parse_HandlesPackageLinesWithoutOptionalMetadata()
     {
         const string output = "package:android\n";
