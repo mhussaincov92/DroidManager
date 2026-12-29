@@ -1,7 +1,7 @@
 namespace DroidManager.Core;
 
 /// <summary>
-/// Parses output from "adb shell pm list packages -f -U".
+/// Parses output from "adb shell pm list packages -f -U --show-versioncode -i".
 /// The caller supplies whether the command requested system or user packages.
 /// </summary>
 public static class AdbPackagesParser
@@ -28,18 +28,16 @@ public static class AdbPackagesParser
                 continue;
             }
 
-            int? uid = null;
-            var uidIndex = value.LastIndexOf(" uid:", StringComparison.OrdinalIgnoreCase);
-            if (uidIndex >= 0)
-            {
-                var uidText = value[(uidIndex + " uid:".Length)..].Trim();
-                if (int.TryParse(uidText, out var parsedUid))
-                {
-                    uid = parsedUid;
-                }
+            var versionCodeText = RemoveField(ref value, "versionCode:");
+            var installer = RemoveField(ref value, "installer=");
+            var uidText = RemoveField(ref value, "uid:");
 
-                value = value[..uidIndex].TrimEnd();
-            }
+            long? versionCode = long.TryParse(versionCodeText, out var parsedVersion)
+                ? parsedVersion
+                : null;
+            int? uid = int.TryParse(uidText, out var parsedUid)
+                ? parsedUid
+                : null;
 
             string? apkPath = null;
             var separatorIndex = value.IndexOf('=');
@@ -64,9 +62,94 @@ public static class AdbPackagesParser
                 continue;
             }
 
-            packages.Add(new InstalledPackage(packageName, apkPath, uid, isSystem));
+            packages.Add(new InstalledPackage(
+                packageName,
+                apkPath,
+                uid,
+                isSystem,
+                versionCode,
+                string.IsNullOrWhiteSpace(installer) || installer.Equals("null", StringComparison.OrdinalIgnoreCase)
+                    ? null
+                    : installer));
         }
 
         return packages;
+    }
+
+    private static string? RemoveField(ref string value, string marker)
+    {
+        var markerIndex = value.IndexOf(" " + marker, StringComparison.OrdinalIgnoreCase);
+        if (markerIndex < 0)
+        {
+            return null;
+        }
+
+        var valueStart = markerIndex + marker.Length + 1;
+        var valueEnd = value.IndexOf(' ', valueStart);
+        var fieldValue = valueEnd < 0
+            ? value[valueStart..].Trim()
+            : value[valueStart..valueEnd].Trim();
+
+        value = valueEnd < 0
+            ? value[..markerIndex].TrimEnd()
+            : (value[..markerIndex] + value[valueEnd..]).Trim();
+
+        return fieldValue;
+    }
+}
+
+/// <summary>
+/// Parses the selected package's read-only "dumpsys package" output.
+/// </summary>
+public static class AdbPackageDetailsParser
+{
+    public static InstalledPackageDetails Parse(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+
+        string? versionName = null;
+        long? versionCode = null;
+        string? appLabel = null;
+
+        using var reader = new StringReader(output);
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            var value = line.Trim();
+
+            if (value.StartsWith("versionCode=", StringComparison.Ordinal))
+            {
+                var token = value["versionCode=".Length..].Split(' ', 2)[0];
+                if (long.TryParse(token, out var parsed))
+                {
+                    versionCode = parsed;
+                }
+            }
+            else if (value.StartsWith("versionName=", StringComparison.Ordinal))
+            {
+                versionName = value["versionName=".Length..].Trim();
+                if (versionName.Length == 0 || versionName.Equals("null", StringComparison.OrdinalIgnoreCase))
+                {
+                    versionName = null;
+                }
+            }
+
+            var labelIndex = value.IndexOf("nonLocalizedLabel=", StringComparison.Ordinal);
+            if (labelIndex >= 0)
+            {
+                var labelStart = labelIndex + "nonLocalizedLabel=".Length;
+                var labelEnd = value.IndexOf(" icon=", labelStart, StringComparison.Ordinal);
+                if (labelEnd >= 0)
+                {
+                    var label = value[labelStart..labelEnd].Trim();
+                    if (label.Length > 0 && !label.Equals("null", StringComparison.OrdinalIgnoreCase))
+                    {
+                        appLabel = label;
+                    }
+                }
+            }
+        }
+
+        return new InstalledPackageDetails(appLabel, versionName, versionCode);
     }
 }
