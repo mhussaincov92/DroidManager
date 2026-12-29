@@ -226,7 +226,7 @@ public static class ApkBackupManifestWriter
             || string.IsNullOrWhiteSpace(apk.FileName)
             || string.IsNullOrWhiteSpace(apk.SourcePath)
             || !IsSafeWindowsFileName(apk.FileName)
-            || !apk.SourcePath.StartsWith('/', StringComparison.Ordinal)
+            || apk.SourcePath[0] != '/'
             || !apk.SourcePath.EndsWith('/' + apk.FileName, StringComparison.Ordinal)
             || apk.SourcePath.Any(character => char.IsControl(character)
                 || char.IsWhiteSpace(character)
