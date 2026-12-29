@@ -42,7 +42,7 @@ The following requirements apply to future APK restore, disable, uninstall and o
 - Reject relative paths, traversal segments, non-APK entries, duplicate paths and Windows filename collisions rather than guessing.
 - Pull each reported file using a separate argument to `adb -s <serial> pull`; never interpolate package names or remote paths into a shell command.
 - Use a private staging directory and publish the final backup folder only after every APK has been copied, the remote APK set has been rechecked, and the manifest plus checksums have been written.
-- Recheck device and app selection between transfers. If the installed APK list changes, fail the export rather than combining APKs from different app versions.
+- Recheck device and app selection between transfers. Re-read the app version code and version name before and after the copy, and re-read the installed APK path list. If any of these change, fail the export rather than combining APKs from different app versions.
 - Never overwrite an existing app backup folder. Create a numbered sibling folder instead.
 - Remove incomplete staging files on failure or cancellation where possible. A leftover `.partial` folder is not a backup and must not be offered to restore.
 - Do not store the device serial in the default folder name or manifest.

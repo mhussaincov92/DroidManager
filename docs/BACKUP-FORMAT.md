@@ -1,6 +1,6 @@
 # APK backup format
 
-DroidManager exports one selected app at a time. It discovers the base and split APK paths with `pm path`, copies each file using a serial-pinned ADB pull, checks that the installed file set has not changed, and writes a complete versioned manifest, a human-readable information file and SHA-256 checksums. The final backup folder is published only after those steps succeed. Physical-device validation remains pending.
+DroidManager exports one selected app at a time. It reads the app version details and base/split APK paths, copies each file using a serial-pinned ADB pull, then re-reads the version code, version name and installed APK file set. If those change, export fails. On success it writes a complete versioned manifest, a human-readable information file and SHA-256 checksums. The final backup folder is published only after those steps succeed. Physical-device validation remains pending.
 
 ## Folder layout
 
