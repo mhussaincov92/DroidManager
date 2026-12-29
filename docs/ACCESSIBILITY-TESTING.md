@@ -11,12 +11,13 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 `MainWindowAccessibilityTests` launches the built `DroidManager.exe` and checks:
 
 - The main window's accessible name and control type.
-- A named, focusable refresh button with help text.
+- Named, keyboard-focusable buttons for refresh, update checking and About.
 - A named, focusable tabs control and the accessible name/role of every tab.
 - The connected-device grid's accessible name, role and help text.
 - The names of all four data-grid column headers.
 - Polite live-region configuration on both status messages.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
+- The About window's accessible name, developer, copyright, version and close control.
 
 The test is Windows-only and requires an interactive desktop. It is run in its own GitHub Actions job, separate from parser/unit tests and artifact publishing.
 

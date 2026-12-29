@@ -4,14 +4,14 @@
 
 DroidManager connects to Android phones over ADB. Its priorities are app inventory, complete APK backup (including split APKs), reliable reinstall/restore, and cautious package management.
 
-> **Status: early development.** The current application implements read-only ADB device discovery. It does not yet export APKs, restore apps or change packages. Do not use this preview to modify a device.
+> **Status: early development.** The current application implements read-only ADB device discovery, a manual GitHub Releases update check and an About screen. It does not yet export APKs, restore apps or change packages. No stable GitHub Release has been published yet.
 
 ## Principles
 
 - **No WebView2, Electron or browser shell.** The Windows interface uses native WPF controls.
 - **NVDA-first.** Keyboard operation, meaningful names, predictable focus, accessible tables, progress announcements and real Windows UI Automation tests are release requirements.
 - **Backup before change.** APK export and restore come before debloating.
-- **Local-first.** Device inspection, APK files, manifests and history stay on the PC. No account, telemetry or cloud service is required.
+- **Local-first.** Device inspection, APK files, manifests and history stay on the PC. No account, telemetry or cloud service is required. The update check contacts GitHub only when the user selects the button.
 - **Community data is advice, not authority.** Recommendation providers remain separate, with provenance and disagreements visible.
 - **Free CI.** Public GitHub Actions uses standard Windows runners to test and publish x64 and ARM64 builds.
 
@@ -26,11 +26,13 @@ The supplied reference projects informed the approach:
 
 Both reference repositories publish MIT licences. DroidManager's current UIA test is an original C# implementation of the same testing principle, not a copied test file. See [the technical decision](docs/TECHNICAL-DECISION.md).
 
-## Planned features
+## Features
 
 | Area | Capability | Status |
 |---|---|---|
 | Device connection | Detect ADB, list devices and explain connection state | Implemented: first read-only version |
+| Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; release pipeline ready, first release not yet published |
+| About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
 | Installed apps | Read-only package inventory and package details | Planned |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
@@ -40,9 +42,22 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | Recommendations | Independent community database adapters | Planned |
 | History | Local audit trail of scans, exports, installs and changes | Planned |
 
+## Updates and releases
+
+Select **Check for updates** to query the GitHub Releases API. The app compares the release tag with its installed version and selects the exact package for the running Windows architecture:
+
+- `DroidManager-win-x64.zip`
+- `DroidManager-win-arm64.zip`
+
+The download opens in the default browser. DroidManager does not silently download, replace or install itself. The updater uses only stable published releases; drafts and prereleases are not offered. A missing release is reported clearly.
+
+Pushing a version tag such as `v0.1.0` starts the release workflow. It runs unit tests and Windows UI Automation tests, creates self-contained x64 and ARM64 ZIP packages, and attaches both to a GitHub Release. No release is created by ordinary commits to `main`.
+
+The About screen shows the app version, developer, copyright year, current Windows architecture, repository link and licence status.
+
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The initial test checks the window and control names, keyboard focusability, tab names, data-grid headers, live-region settings and the live-region event raised when refreshing devices.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The automated tests check the window and control names, keyboard focusability, tab names, data-grid headers, live-region settings and live-region announcements. They also open the About screen and inspect its accessible information.
 
 Run it on Windows with an interactive desktop:
 

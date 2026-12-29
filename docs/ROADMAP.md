@@ -9,8 +9,11 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Read-only ADB device discovery.
 - [x] Unit tests for parsing `adb devices -l` output.
 - [x] Windows UI Automation test project and first real-app accessibility test.
-- [x] Free GitHub Actions jobs for unit tests, UIA checks and x64/ARM64 artifacts.
-- [ ] Confirm CI passes on the new UI Automation test.
+- [x] Free GitHub Actions jobs for unit tests, UIA checks and x64/ARM64 preview artifacts.
+- [x] Manual GitHub Releases update check with version comparison and architecture-specific downloads.
+- [x] Accessible About window with version, developer and copyright details.
+- [x] Tag-triggered GitHub Release workflow that packages self-contained x64 and ARM64 ZIP downloads.
+- [ ] Confirm CI passes on the expanded UI Automation test.
 - [ ] Complete manual NVDA test on Windows x64 and Windows ARM64.
 
 ## P1 — Device and package inventory
@@ -63,6 +66,6 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 
 - [ ] NVDA acceptance tests for every screen and workflow.
 - [ ] Keyboard-only end-to-end tests.
-- [ ] Windows x64 and ARM64 portable builds.
+- [ ] Windows x64 and ARM64 self-contained release builds.
 - [ ] Offline behaviour and database provenance review.
 - [ ] Documentation, threat model and release checklist.

@@ -1,0 +1,70 @@
+<Window x:Class="DroidManager.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About DroidManager"
+        AutomationProperties.Name="About DroidManager"
+        AutomationProperties.AutomationId="AboutDroidManagerWindow"
+        Height="470"
+        Width="600"
+        MinHeight="430"
+        MinWidth="520"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="DroidManager"
+                       FontSize="27"
+                       FontWeight="SemiBold"
+                       AutomationProperties.Name="DroidManager product name" />
+            <TextBlock Text="A native, accessible Android app and device manager for Windows."
+                       Margin="0,5,0,0"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1">
+            <TextBlock x:Name="VersionText"
+                       Text="Version"
+                       Margin="0,0,0,10"
+                       AutomationProperties.Name="DroidManager version" />
+            <TextBlock x:Name="ArchitectureText"
+                       Text="Windows architecture"
+                       Margin="0,0,0,10"
+                       AutomationProperties.Name="Windows application architecture" />
+            <TextBlock Text="Developer: Majid Hussain"
+                       Margin="0,0,0,10"
+                       AutomationProperties.Name="Developer: Majid Hussain" />
+            <TextBlock Text="Copyright © 2026 Majid Hussain"
+                       Margin="0,0,0,10"
+                       AutomationProperties.Name="Copyright © 2026 Majid Hussain" />
+            <TextBlock Text="Licence: Not yet selected. The project licence will be chosen before its first public release."
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,14"
+                       AutomationProperties.Name="Project licence has not yet been selected" />
+            <TextBlock Text="DroidManager checks GitHub Releases only when you select Check for updates. It does not run an automatic update check or require an account."
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,14"
+                       AutomationProperties.Name="Update check privacy information" />
+            <Button x:Name="OpenRepositoryButton"
+                    Content="Open DroidManager on GitHub"
+                    HorizontalAlignment="Left"
+                    Click="OpenRepositoryButton_Click"
+                    AutomationProperties.Name="Open DroidManager GitHub repository"
+                    AutomationProperties.HelpText="Opens the public DroidManager source repository in your default browser." />
+        </StackPanel>
+
+        <Button Grid.Row="2"
+                x:Name="CloseAboutButton"
+                Content="Close"
+                IsCancel="True"
+                HorizontalAlignment="Right"
+                MinWidth="100"
+                Click="CloseAboutButton_Click"
+                AutomationProperties.Name="Close About DroidManager window" />
+    </Grid>
+</Window>

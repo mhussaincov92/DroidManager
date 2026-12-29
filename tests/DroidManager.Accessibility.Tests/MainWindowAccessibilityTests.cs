@@ -5,11 +5,6 @@ using Xunit;
 
 namespace DroidManager.Accessibility.Tests;
 
-/// <summary>
-/// These tests launch the real WPF application and inspect the UI Automation
-/// tree, following the integration-test approach used by Paperback.
-/// They intentionally run only on Windows with an interactive desktop.
-/// </summary>
 public sealed class MainWindowAccessibilityTests
 {
     [Fact]
@@ -27,6 +22,15 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(refresh.Current.IsKeyboardFocusable, $"The refresh button must be keyboard focusable. IsEnabled={refresh.Current.IsEnabled}; IsOffscreen={refresh.Current.IsOffscreen}; HasKeyboardFocus={refresh.Current.HasKeyboardFocus}.");
         Assert.Equal("RefreshDevicesButton", refresh.Current.AutomationId);
         Assert.False(string.IsNullOrWhiteSpace(refresh.Current.HelpText));
+
+        var updateButton = FindByName(window, "Check for updates from GitHub Releases");
+        Assert.Equal(ControlType.Button, updateButton.Current.ControlType);
+        Assert.True(updateButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(updateButton.Current.HelpText));
+
+        var aboutButton = FindByName(window, "Open About DroidManager");
+        Assert.Equal(ControlType.Button, aboutButton.Current.ControlType);
+        Assert.True(aboutButton.Current.IsKeyboardFocusable);
 
         var sections = FindByName(window, "DroidManager sections");
         Assert.Equal(ControlType.Tab, sections.Current.ControlType);
@@ -68,12 +72,34 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Product", actualHeaders);
 
         var connectionStatus = FindByName(window, "Device connection status");
-        Assert.Equal(1, Convert.ToInt32(connectionStatus.GetCurrentPropertyValue(AutomationElementIdentifiers.LiveSettingProperty)));
+        Assert.Equal(
+            AutomationLiveSetting.Polite,
+            (AutomationLiveSetting)connectionStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty));
 
         var applicationStatus = FindByName(window, "Application status");
-        Assert.Equal(1, Convert.ToInt32(applicationStatus.GetCurrentPropertyValue(AutomationElementIdentifiers.LiveSettingProperty)));
+        Assert.Equal(
+            AutomationLiveSetting.Polite,
+            (AutomationLiveSetting)applicationStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty));
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
+        AssertAboutWindowIsAccessible(aboutButton);
+    }
+
+    private static void AssertAboutWindowIsAccessible(AutomationElement aboutButton)
+    {
+        var invoke = (InvokePattern)aboutButton.GetCurrentPattern(InvokePattern.Pattern);
+        invoke.Invoke();
+
+        var aboutWindow = WaitForElementByName("About DroidManager");
+        Assert.Equal(ControlType.Window, aboutWindow.Current.ControlType);
+        Assert.Equal("DroidManager product name", FindByName(aboutWindow, "DroidManager product name").Current.Name);
+        Assert.Equal("Developer: Majid Hussain", FindByName(aboutWindow, "Developer: Majid Hussain").Current.Name);
+        Assert.Equal("Copyright © 2026 Majid Hussain", FindByName(aboutWindow, "Copyright © 2026 Majid Hussain").Current.Name);
+        Assert.False(string.IsNullOrWhiteSpace(FindByName(aboutWindow, "DroidManager version").Current.Name));
+
+        var closeButton = FindByName(aboutWindow, "Close About DroidManager window");
+        Assert.True(closeButton.Current.IsKeyboardFocusable);
+        ((InvokePattern)closeButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
     private static void AssertLiveRegionAnnouncesRefresh(
@@ -84,7 +110,7 @@ public sealed class MainWindowAccessibilityTests
         AutomationEventHandler handler = (_, _) => announced.Set();
 
         Automation.AddAutomationEventHandler(
-            AutomationElementIdentifiers.LiveRegionChangedEvent,
+            AutomationElement.LiveRegionChangedEvent,
             liveStatus,
             TreeScope.Element,
             handler);
@@ -101,7 +127,7 @@ public sealed class MainWindowAccessibilityTests
         finally
         {
             Automation.RemoveAutomationEventHandler(
-                AutomationElementIdentifiers.LiveRegionChangedEvent,
+                AutomationElement.LiveRegionChangedEvent,
                 liveStatus,
                 handler);
         }
@@ -115,6 +141,27 @@ public sealed class MainWindowAccessibilityTests
 
         return element ?? throw new Xunit.Sdk.XunitException(
             $"The UI Automation tree did not contain an element named '{name}'.");
+    }
+
+    private static AutomationElement WaitForElementByName(string name)
+    {
+        var timeout = Stopwatch.StartNew();
+
+        while (timeout.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            var element = AutomationElement.RootElement.FindFirst(
+                TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.NameProperty, name));
+
+            if (element is not null)
+            {
+                return element;
+            }
+
+            Thread.Sleep(100);
+        }
+
+        throw new Xunit.Sdk.XunitException($"A UI Automation window named '{name}' did not appear.");
     }
 
     private static Process LaunchDroidManager()

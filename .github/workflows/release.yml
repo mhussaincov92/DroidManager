@@ -1,0 +1,107 @@
+name: Build and publish GitHub release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Validate release candidate
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        run: dotnet restore .\DroidManager.sln
+
+      - name: Run unit tests
+        run: dotnet test .\tests\DroidManager.Tests\DroidManager.Tests.csproj --configuration Release --no-restore
+
+      - name: Build solution
+        run: dotnet build .\DroidManager.sln --configuration Release --no-restore
+
+      - name: Restore accessibility test project
+        run: dotnet restore .\tests\DroidManager.Accessibility.Tests\DroidManager.Accessibility.Tests.csproj
+
+      - name: Build WPF application for UI Automation tests
+        run: dotnet build .\src\DroidManager.App\DroidManager.App.csproj --configuration Release
+
+      - name: Run Windows UI Automation accessibility tests
+        run: dotnet test .\tests\DroidManager.Accessibility.Tests\DroidManager.Accessibility.Tests.csproj --configuration Release --no-restore
+
+  publish:
+    name: Package ${{ matrix.rid }}
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore application
+        run: dotnet restore .\src\DroidManager.App\DroidManager.App.csproj
+
+      - name: Publish self-contained Windows package
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          $releaseVersion = $env:GITHUB_REF_NAME -replace '^v', ''
+          dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime $env:RID --self-contained true "-p:Version=$releaseVersion" --output ".\publish\$env:RID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          New-Item -ItemType Directory -Force -Path .\release-assets | Out-Null
+          $archive = ".\release-assets\DroidManager-$env:RID.zip"
+          Compress-Archive -Path ".\publish\$env:RID\*" -DestinationPath $archive -CompressionLevel Optimal
+          Write-Host "Created $archive"
+
+      - name: Upload release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: droidmanager-release-${{ matrix.rid }}
+          path: .\release-assets\DroidManager-${{ matrix.rid }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Attach packages to GitHub Release
+    needs: publish
+    runs-on: windows-latest
+    steps:
+      - name: Download architecture packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: droidmanager-release-*
+          path: .\release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $packages = Get-ChildItem .\release-assets\*.zip | ForEach-Object { $_.FullName }
+          if ($packages.Count -ne 2) {
+            throw "Expected both the x64 and ARM64 release packages. Found $($packages.Count)."
+          }
+
+          gh release create "$env:GITHUB_REF_NAME" $packages --title "DroidManager $env:GITHUB_REF_NAME" --generate-notes --verify-tag
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

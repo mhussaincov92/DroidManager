@@ -8,6 +8,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>DroidManager</AssemblyName>
     <RootNamespace>DroidManager.App</RootNamespace>
+    <Version>0.1.0-preview.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\DroidManager.Core\DroidManager.Core.csproj" />
