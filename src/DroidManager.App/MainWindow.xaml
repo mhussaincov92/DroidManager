@@ -129,7 +129,6 @@
                             <Button x:Name="LoadSelectedPackageDetailsButton"
                                     Content="Read details for selected app"
                                     Margin="8,0,0,0"
-                                    IsEnabled="False"
                                     Click="LoadSelectedPackageDetailsButton_Click"
                                     AutomationProperties.Name="Read details for the selected Android app"
                                     AutomationProperties.AutomationId="LoadSelectedPackageDetailsButton"
