@@ -194,7 +194,7 @@
                                          IsTabStop="True"
                                          AutomationProperties.Name="Show user apps"
                                          AutomationProperties.AutomationId="UserAppsFilter"
-                                         AutomationProperties.HelpText="Show user-installed apps in the single installed-app list." />
+                                         AutomationProperties.HelpText="Show user-installed apps in the single app list." />
                             <RadioButton x:Name="SystemAppsFilterButton"
                                          Content="System apps"
                                          GroupName="InstalledAppType"
@@ -207,34 +207,39 @@
                                          AutomationProperties.AutomationId="SystemAppsFilter"
                                          AutomationProperties.HelpText="Show Android system apps in the same installed-app list." />
                         </StackPanel>
-                        <DataGrid x:Name="PackagesGrid"
-                                  Grid.Row="1"
-                                  ItemsSource="{Binding PackagesView}"
-                                  SelectionChanged="PackageGrid_SelectionChanged"
-                                  IsReadOnly="True"
-                                  AutoGenerateColumns="False"
-                                  CanUserAddRows="False"
-                                  SelectionMode="Single"
-                                  SelectionUnit="FullRow"
-                                  HeadersVisibility="Column"
-                                  GridLinesVisibility="Horizontal"
-                                  AutomationProperties.Name="Installed Android applications"
-                                  AutomationProperties.AutomationId="PackagesGrid"
-                                  AutomationProperties.HelpText="One read-only app list. Use the Show user apps and Show system apps radio buttons above the table to change category. Use Ctrl+Tab to leave this section from anywhere in the table. The app name is read first; package ID is provided for exact identification.">
-                            <DataGrid.RowStyle>
-                                <Style TargetType="{x:Type DataGridRow}">
+                        <ListBox x:Name="PackagesList"
+                                 Grid.Row="1"
+                                 ItemsSource="{Binding PackagesView}"
+                                 SelectionChanged="PackageList_SelectionChanged"
+                                 SelectionMode="Single"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="Installed Android app list"
+                                 AutomationProperties.AutomationId="PackagesList"
+                                 AutomationProperties.HelpText="One selectable list of Android apps. Use Up and Down arrows to move between apps. Use the User apps and System apps radio buttons above to change category. Ctrl+Tab leaves this section from anywhere in the list. Each item announces its friendly app name followed by the exact package ID.">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="{x:Type ListBoxItem}">
                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
                                     <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="8,6" />
                                 </Style>
-                            </DataGrid.RowStyle>
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="App name" Binding="{Binding DisplayLabel}" Width="2*" />
-                                <DataGridTextColumn Header="Name source" Binding="{Binding NameSourceDisplay}" Width="*" />
-                                <DataGridTextColumn Header="Package ID" Binding="{Binding PackageName}" Width="2*" />
-                                <DataGridTextColumn Header="Version code" Binding="{Binding VersionCode}" Width="*" />
-                                <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
-                            </DataGrid.Columns>
-                        </DataGrid>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding DisplayLabel}"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding PackageName}"
+                                                   Margin="0,2,0,0"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding NameSourceDisplay}"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                     </Grid>
                 </Grid>
             </TabItem>

@@ -112,10 +112,11 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(systemAppsFilter.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(systemAppsFilter.Current.HelpText));
 
-        var packagesGrid = FindByName(window, "Installed Android applications");
-        Assert.Equal(ControlType.DataGrid, packagesGrid.Current.ControlType);
-        Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
-        AssertPackageGridHeaders(packagesGrid);
+        var packagesList = FindByName(window, "Installed Android app list");
+        Assert.Equal(ControlType.List, packagesList.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(packagesList.Current.HelpText));
+        Assert.Contains("Up and Down arrows", packagesList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("friendly app name", packagesList.Current.HelpText, StringComparison.Ordinal);
 
         ActivateRadioButton(systemAppsFilter);
         Assert.True(
@@ -126,14 +127,14 @@ public sealed class MainWindowAccessibilityTests
             WaitForText(window, "InstalledAppsStatus", "user apps"),
             "Activating User apps must switch the same installed-app list back and announce the category.");
 
-        packagesGrid.SetFocus();
+        packagesList.SetFocus();
         SendControlTab();
         var permissionsSectionForShortcut = FindByName(sections, "Permissions Explorer");
         Assert.True(WaitForSelection(permissionsSectionForShortcut, selected: true),
-            "Ctrl+Tab must leave the installed-app table and move to the next main section.");
+            "Ctrl+Tab must leave the installed-app list and move to the next main section.");
         SendControlTab(reverse: true);
         Assert.True(WaitForSelection(installedAppsTab, selected: true),
-            "Ctrl+Shift+Tab must return to Installed apps from inside the installed-app table.");
+            "Ctrl+Shift+Tab must return to Installed apps from inside the installed-app list.");
 
         var permissionsTab = FindByName(sections, "Permissions Explorer");
         Assert.Equal(ControlType.TabItem, permissionsTab.Current.ControlType);
@@ -317,24 +318,6 @@ public sealed class MainWindowAccessibilityTests
         }
 
         return false;
-    }
-
-    private static void AssertPackageGridHeaders(AutomationElement packagesGrid)
-    {
-        Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
-
-        var packageHeaders = packagesGrid.FindAll(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
-            .Cast<AutomationElement>()
-            .Select(element => element.Current.Name)
-            .ToHashSet(StringComparer.Ordinal);
-
-        Assert.Contains("App name", packageHeaders);
-        Assert.Contains("Name source", packageHeaders);
-        Assert.Contains("Package ID", packageHeaders);
-        Assert.Contains("Version code", packageHeaders);
-        Assert.Contains("Android UID", packageHeaders);
     }
 
     private static bool WaitForText(AutomationElement root, string automationId, string text)

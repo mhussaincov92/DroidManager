@@ -164,7 +164,7 @@ public partial class MainWindow : Window
         }
 
         PackagesView.Refresh();
-        PackagesGrid.SelectedItem = null;
+        PackagesList.SelectedItem = null;
         var category = _showSystemApps ? "system apps" : "user apps";
         PackageDetailsStatusText.Text = $"Showing {category}. Select an app in the list, then choose Read details for selected app.";
         ResetPermissionResultsForSelection(null);
@@ -172,7 +172,7 @@ public partial class MainWindow : Window
         SetLiveText(PackagesStatusText, $"The app list now shows {category}. Use the other radio button to switch categories.");
     }
 
-    private void PackageGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void PackageList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         var selected = GetSelectedPackage();
 
@@ -272,7 +272,7 @@ public partial class MainWindow : Window
     }
 
     private InstalledPackage? GetSelectedPackage() =>
-        PackagesGrid.SelectedItem as InstalledPackage;
+        PackagesList.SelectedItem as InstalledPackage;
 
     private bool TryGetApkBackupTarget(out AndroidDevice? device, out InstalledPackage? package)
     {
@@ -664,7 +664,7 @@ public partial class MainWindow : Window
         PackagesView.Refresh();
         if (updated.IsSystem == _showSystemApps)
         {
-            PackagesGrid.SelectedItem = updated;
+            PackagesList.SelectedItem = updated;
         }
     }
 
