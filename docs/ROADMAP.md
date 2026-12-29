@@ -8,8 +8,10 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Native WPF app shell; no WebView2 or browser runtime.
 - [x] Read-only ADB device discovery.
 - [x] Unit tests for parsing `adb devices -l` output.
-- [x] CI build/test matrix for Windows x64 and ARM64.
-- [ ] NVDA manual test on Windows x64 and Windows ARM64.
+- [x] Windows UI Automation test project and first real-app accessibility test.
+- [x] Free GitHub Actions jobs for unit tests, UIA checks and x64/ARM64 artifacts.
+- [ ] Confirm CI passes on the new UI Automation test.
+- [ ] Complete manual NVDA test on Windows x64 and Windows ARM64.
 
 ## P1 — Device and package inventory
 
@@ -27,7 +29,7 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [ ] Preserve split names where possible and record original source paths.
 - [ ] Write `manifest.json`, `backup-info.txt` and SHA-256 checksums.
 - [ ] Detect partial, empty or changing APK sets and fail safely.
-- [ ] Browse/search local backups without a connected phone.
+- [ ] Browse and search local backups without a connected phone.
 - [ ] Avoid storing device serial numbers unless the user explicitly chooses to include them.
 
 ## P3 — Restore

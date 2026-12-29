@@ -14,11 +14,24 @@ Accessibility is a release requirement, not a later enhancement.
 - Destructive confirmations state the app name, package ID, target device and exact operation.
 - Do not rely on colour, icons or position alone to communicate meaning.
 - Support Windows high-contrast themes, text scaling and sensible resizing.
-- Avoid custom controls unless native WPF controls cannot meet the requirement.
+- Prefer standard WPF controls; isolate custom UI Automation code where it is genuinely necessary.
 
-## Required manual test passes
+## Automated checks
 
-1. Launch, identify the window and navigate the full interface using Tab, Shift+Tab, arrows and standard shortcuts.
+The initial Windows UI Automation integration test is now part of the repository. It launches the real WPF application and verifies:
+
+- Main window name and role.
+- Refresh button name, role, keyboard focusability and help text.
+- Section control and all tab names/roles/focusability.
+- Device grid name, role, help text and column headers.
+- Polite live-region settings for connection and application status.
+- A live-region change event when the refresh action updates connection status.
+
+The test source lives in `tests/DroidManager.Accessibility.Tests`. CI runs it on a Windows desktop runner. A green automated test is necessary but not sufficient.
+
+## Required manual NVDA test passes
+
+1. Launch the app, identify the window and navigate the full interface using Tab, Shift+Tab, arrows and standard shortcuts.
 2. Detect a connected device and hear the updated status announcement.
 3. Review the device list with NVDA and identify serial/state/model without ambiguous columns.
 4. Complete APK export using keyboard only; hear progress, completion and errors.
@@ -27,4 +40,4 @@ Accessibility is a release requirement, not a later enhancement.
 7. Cancel every confirmation safely.
 8. Check at 200% Windows text scaling and high contrast.
 
-The current preview only implements device discovery. The remaining workflows are future acceptance requirements.
+The current preview only implements device discovery. APK backup, restore and package management checks become mandatory as those features are implemented.

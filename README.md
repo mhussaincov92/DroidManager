@@ -4,7 +4,7 @@
 
 DroidManager connects to Android phones over ADB. Its priorities are app inventory, complete APK backup (including split APKs), reliable reinstall/restore, and cautious package management.
 
-> **Status: early development.** The initial application implements read-only ADB device discovery. It does not yet export APKs, restore apps or change packages. Do not use this preview to modify a device.
+> **Status: early development.** The current application implements read-only ADB device discovery. It does not yet export APKs, restore apps or change packages. Do not use this preview to modify a device.
 
 ## Principles
 
@@ -17,20 +17,20 @@ DroidManager connects to Android phones over ADB. Its priorities are app invento
 
 ## Technology decision
 
-DroidManager is a Windows desktop application, so the UI uses **C# and WPF on .NET 10**. WPF uses Windows UI Automation and native Windows accessibility integration; it does not require WebView2.
+DroidManager uses **C# / .NET 10 / WPF**. WPF provides native Windows controls and Windows UI Automation integration; it does not require WebView2.
 
-The project reviewed two useful examples:
+The supplied reference projects informed the approach:
 
-- [Taskmon](https://github.com/trypsynth/taskmon) demonstrates a compact Zig/Win32 application, including accessible-property annotations through `IAccPropServices`. Its low-level Win32 approach is useful reference material, but would require us to hand-build much of the interface and accessibility plumbing.
-- [Paperback](https://github.com/trypsynth/paperback) demonstrates an accessibility-first Rust application and real Windows UI Automation tests. Its current Windows desktop build does, however, require the WebView2 SDK, which DroidManager explicitly avoids.
+- [Taskmon](https://github.com/trypsynth/taskmon) is Zig/Win32. Its source shows how to add accessible descriptions to native controls using `IAccPropServices`. Its repository does not currently contain an automated test suite, so there are no Taskmon tests to transplant.
+- [Paperback](https://github.com/trypsynth/paperback) is Rust/wxWidgets and contains real Windows UI Automation tests that launch the application and inspect controls and announcements. Its Windows build requires the WebView2 SDK, so we borrow its accessibility-testing approach, not its desktop stack.
 
-We will adopt Paperback's **test-the-actual-accessibility-tree** discipline, and Taskmon's attention to explicit accessible descriptions where standard controls are insufficient. The UI remains WPF rather than importing either project's desktop stack. See [the technical decision](docs/TECHNICAL-DECISION.md).
+Both reference repositories publish MIT licences. DroidManager's current UIA test is an original C# implementation of the same testing principle, not a copied test file. See [the technical decision](docs/TECHNICAL-DECISION.md).
 
 ## Planned features
 
 | Area | Capability | Status |
 |---|---|---|
-| Device connection | Detect ADB, list devices and explain connection state | Initial implementation |
+| Device connection | Detect ADB, list devices and explain connection state | Implemented: first read-only version |
 | Installed apps | Read-only package inventory and package details | Planned |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
@@ -40,11 +40,22 @@ We will adopt Paperback's **test-the-actual-accessibility-tree** discipline, and
 | Recommendations | Independent community database adapters | Planned |
 | History | Local audit trail of scans, exports, installs and changes | Planned |
 
-See the [roadmap](docs/ROADMAP.md), [accessibility requirements](docs/ACCESSIBILITY.md), [backup format](docs/BACKUP-FORMAT.md), [recommendation sources](docs/RECOMMENDATION-DATABASES.md) and [safety model](docs/SAFETY-MODEL.md).
+## Accessibility tests
+
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The initial test checks the window and control names, keyboard focusability, tab names, data-grid headers, live-region settings and the live-region event raised when refreshing devices.
+
+Run it on Windows with an interactive desktop:
+
+```powershell
+dotnet build .\src\DroidManager.App\DroidManager.App.csproj -c Release
+dotnet test .\tests\DroidManager.Accessibility.Tests\DroidManager.Accessibility.Tests.csproj -c Release
+```
+
+These automated assertions complement, but do not replace, manual NVDA testing. See [accessibility requirements](docs/ACCESSIBILITY.md) and [accessibility test design](docs/ACCESSIBILITY-TESTING.md).
 
 ## Build on Windows
 
-Install the **.NET 10 SDK**, then run these commands from the repository root:
+Install the **.NET 10 SDK**, then run:
 
 ```powershell
 dotnet restore .\DroidManager.sln
@@ -53,7 +64,7 @@ dotnet build .\DroidManager.sln -c Release
 dotnet run --project .\src\DroidManager.App\DroidManager.App.csproj
 ```
 
-ADB must be installed separately and available on `PATH`, or selected in a future Settings page. The first preview runs only `adb devices -l`. It does not install, remove, disable, enable or otherwise change anything on the phone.
+ADB must be installed separately and available on `PATH`, or selected in a future Settings page. The current preview runs only `adb devices -l`. It does not install, remove, disable, enable or otherwise change anything on the phone.
 
 ## APK backup layout
 
@@ -71,7 +82,7 @@ output/
         └── checksums.sha256
 ```
 
-Original split filenames will be preserved where possible. A manifest and SHA-256 hashes will let Restore check that every expected file exists and belongs to the same backup. This is an **APK installer backup**, not an application-data backup: it does not preserve private app data, accounts, login sessions or app settings.
+APK installer backup is not app-data backup: it does not preserve private app data, accounts, login sessions or app settings.
 
 ## Safety
 
@@ -79,4 +90,4 @@ DroidManager will never apply community recommendations automatically. Core phon
 
 ## Licence
 
-The repository is public, but no reuse licence has been selected yet. A licence will be added before the first public release.
+The project licence has not yet been selected. A licence will be added before the first public release.

@@ -12,15 +12,17 @@ The core parsers and backup model remain outside the WPF project so they can be 
 
 ### trypsynth/taskmon
 
-Taskmon is a Zig application built directly on Win32 controls and Windows system libraries. It avoids the Visual Studio/Windows SDK dependency in its build by using Zig's bundled Windows headers. It adds accessible descriptions to plain Win32 controls through oleacc's `IAccPropServices` annotation service; the source comments explain that screen readers consume these properties through MSAA and the MSAA-to-UIA proxy.
+Taskmon is a Zig application built directly on Win32 controls and Windows system libraries. It avoids the Visual Studio/Windows SDK dependency in its build by using Zig's bundled Windows headers. Its `src/accprop.zig` adds accessible descriptions to plain Win32 controls through oleacc's `IAccPropServices` annotation service; the source comments explain that screen readers consume these properties through MSAA and the MSAA-to-UIA proxy.
 
-This is a valuable example of lean, native Windows engineering. We should borrow its principle—standard controls first, add explicit accessible properties where required—not copy its low-level GUI framework. A package manager has more complex tables, dialogs, progress and data workflows than a small process monitor.
+The current Taskmon repository tree does not contain an automated test project or test suite. Its useful contribution to this project is its explicit native accessibility implementation, not copyable tests.
 
 ### trypsynth/paperback
 
-Paperback has a shared Rust reading engine, uses wxWidgets through wxDragon for its desktop app, and contains Windows UI Automation tests that launch the real GUI and inspect what UI Automation reports. That testing discipline is directly relevant to DroidManager.
+Paperback has a shared Rust reading engine, uses wxWidgets through wxDragon for its desktop app, and contains Windows UI Automation tests that launch the real GUI and inspect what UI Automation reports. Examples include status announcements and heading navigation tests.
 
-However, Paperback's current Windows build instructions and CI explicitly install the Microsoft WebView2 SDK. DroidManager's requirement is to avoid WebView2 and browser-hosted UI, so we should not reuse its Windows desktop stack.
+Paperback's current Windows build instructions and CI explicitly install the Microsoft WebView2 SDK. DroidManager's requirement is to avoid WebView2 and browser-hosted UI, so we should not reuse its Windows desktop stack.
+
+Both repositories' checked-in licences are MIT. That permits reuse subject to retaining the copyright and permission notice in copies or substantial portions. DroidManager's current tests are newly written C# equivalents inspired by Paperback's testing strategy, not copied source files. If code is copied from either project later, preserve the relevant upstream notice and record the copied files.
 
 ## Accessibility engineering commitments
 

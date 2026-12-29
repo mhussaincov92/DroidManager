@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate solution
+    name: Build and unit tests
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -28,8 +28,31 @@ jobs:
       - name: Run parser tests
         run: dotnet test .\tests\DroidManager.Tests\DroidManager.Tests.csproj --configuration Release --no-restore
 
-      - name: Build Windows desktop application
-        run: dotnet build .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --no-restore
+      - name: Build solution
+        run: dotnet build .\DroidManager.sln --configuration Release --no-restore
+
+  accessibility:
+    name: Windows UI Automation accessibility tests
+    runs-on: windows-latest
+    needs: validate
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore accessibility test project
+        run: dotnet restore .\tests\DroidManager.Accessibility.Tests\DroidManager.Accessibility.Tests.csproj
+
+      - name: Build the real WPF application
+        run: dotnet build .\src\DroidManager.App\DroidManager.App.csproj --configuration Release
+
+      - name: Run UI Automation tests on the Windows desktop
+        run: dotnet test .\tests\DroidManager.Accessibility.Tests\DroidManager.Accessibility.Tests.csproj --configuration Release --no-restore --logger "console;verbosity=normal"
 
   publish:
     name: Publish ${{ matrix.rid }}

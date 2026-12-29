@@ -2,6 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DroidManager"
+        AutomationProperties.Name="DroidManager main window"
+        AutomationProperties.AutomationId="DroidManagerMainWindow"
         Height="680"
         Width="980"
         MinHeight="520"
@@ -34,6 +36,7 @@
                                Text="Not checked yet. Select Refresh devices to scan."
                                Margin="0,4,12,0"
                                AutomationProperties.Name="Device connection status"
+                               AutomationProperties.AutomationId="DeviceConnectionStatus"
                                AutomationProperties.LiveSetting="Polite"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -42,12 +45,16 @@
                         Content="Refresh devices"
                         Click="RefreshDevicesButton_Click"
                         IsDefault="True"
-                        AutomationProperties.Name="Refresh connected Android devices" />
+                        AutomationProperties.Name="Refresh connected Android devices"
+                        AutomationProperties.AutomationId="RefreshDevicesButton"
+                        AutomationProperties.HelpText="Runs the read-only ADB device scan." />
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="2" AutomationProperties.Name="DroidManager sections">
-            <TabItem Header="Devices" AutomationProperties.Name="Devices">
+        <TabControl Grid.Row="2"
+                    AutomationProperties.Name="DroidManager sections"
+                    AutomationProperties.AutomationId="MainSections">
+            <TabItem Header="Devices" AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesTab">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -68,7 +75,9 @@
                               SelectionUnit="FullRow"
                               HeadersVisibility="Column"
                               GridLinesVisibility="Horizontal"
-                              AutomationProperties.Name="Connected Android devices">
+                              AutomationProperties.Name="Connected Android devices"
+                              AutomationProperties.AutomationId="ConnectedDevicesGrid"
+                              AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Use the arrow keys to review rows and columns.">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Device serial" Binding="{Binding Serial}" Width="2*" />
                             <DataGridTextColumn Header="Connection state" Binding="{Binding State}" Width="*" />
@@ -78,19 +87,19 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps, planned">
+            <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps, planned" AutomationProperties.AutomationId="InstalledAppsTab">
                 <TextBlock Text="Planned: read-only installed-app inventory." Margin="16" />
             </TabItem>
-            <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned">
+            <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab">
                 <TextBlock Text="Planned: export base APKs and every installed split into readable app folders." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="Restore" AutomationProperties.Name="Restore, planned">
+            <TabItem Header="Restore" AutomationProperties.Name="Restore, planned" AutomationProperties.AutomationId="RestoreTab">
                 <TextBlock Text="Planned: verify manifests and checksums, then reinstall single APKs or split APK sets." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="Debloat" AutomationProperties.Name="Debloat, planned">
+            <TabItem Header="Debloat" AutomationProperties.Name="Debloat, planned" AutomationProperties.AutomationId="DebloatTab">
                 <TextBlock Text="Planned: cautious, explicit and reversible package management. No automatic removal." Margin="16" TextWrapping="Wrap" />
             </TabItem>
-            <TabItem Header="History" AutomationProperties.Name="History, planned">
+            <TabItem Header="History" AutomationProperties.Name="History, planned" AutomationProperties.AutomationId="HistoryTab">
                 <TextBlock Text="Planned: local record of scans, backups, restores and package changes." Margin="16" />
             </TabItem>
         </TabControl>
@@ -101,6 +110,7 @@
                    Margin="0,12,0,0"
                    TextWrapping="Wrap"
                    AutomationProperties.LiveSetting="Polite"
-                   AutomationProperties.Name="Application status" />
+                   AutomationProperties.Name="Application status"
+                   AutomationProperties.AutomationId="ApplicationStatus" />
     </Grid>
 </Window>

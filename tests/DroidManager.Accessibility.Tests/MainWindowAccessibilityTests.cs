@@ -1,0 +1,183 @@
+using System.Diagnostics;
+using System.Windows.Automation;
+using Xunit;
+
+namespace DroidManager.Accessibility.Tests;
+
+/// <summary>
+/// These tests launch the real WPF application and inspect the UI Automation
+/// tree, following the integration-test approach used by Paperback.
+/// They intentionally run only on Windows with an interactive desktop.
+/// </summary>
+public sealed class MainWindowAccessibilityTests
+{
+    [Fact]
+    public void MainWindow_ExposesAccessibleNamesKeyboardFocusAndLiveStatus()
+    {
+        using var app = LaunchDroidManager();
+        var window = WaitForMainWindow(app);
+
+        Assert.Equal("DroidManager main window", window.Current.Name);
+        Assert.Equal(ControlType.Window, window.Current.ControlType);
+
+        var refresh = FindByName(window, "Refresh connected Android devices");
+        Assert.Equal(ControlType.Button, refresh.Current.ControlType);
+        Assert.True(refresh.Current.IsKeyboardFocusable);
+        Assert.Equal("RefreshDevicesButton", refresh.Current.AutomationId);
+        Assert.False(string.IsNullOrWhiteSpace(refresh.Current.HelpText));
+
+        var sections = FindByName(window, "DroidManager sections");
+        Assert.Equal(ControlType.Tab, sections.Current.ControlType);
+        Assert.True(sections.Current.IsKeyboardFocusable);
+
+        var expectedTabs = new[]
+        {
+            "Devices",
+            "Installed apps, planned",
+            "APK backup, planned",
+            "Restore, planned",
+            "Debloat, planned",
+            "History, planned"
+        };
+
+        foreach (var tabName in expectedTabs)
+        {
+            var tab = FindByName(sections, tabName);
+            Assert.Equal(ControlType.TabItem, tab.Current.ControlType);
+            Assert.True(tab.Current.IsKeyboardFocusable);
+        }
+
+        var deviceGrid = FindByName(window, "Connected Android devices");
+        Assert.Equal(ControlType.DataGrid, deviceGrid.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(deviceGrid.Current.HelpText));
+
+        var headerItems = deviceGrid.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem));
+
+        var actualHeaders = headerItems
+            .Cast<AutomationElement>()
+            .Select(element => element.Current.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("Device serial", actualHeaders);
+        Assert.Contains("Connection state", actualHeaders);
+        Assert.Contains("Model", actualHeaders);
+        Assert.Contains("Product", actualHeaders);
+
+        var connectionStatus = FindByName(window, "Device connection status");
+        Assert.Equal(1, Convert.ToInt32(connectionStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty)));
+
+        var applicationStatus = FindByName(window, "Application status");
+        Assert.Equal(1, Convert.ToInt32(applicationStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty)));
+
+        AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
+    }
+
+    private static void AssertLiveRegionAnnouncesRefresh(
+        AutomationElement refreshButton,
+        AutomationElement liveStatus)
+    {
+        using var announced = new ManualResetEventSlim(false);
+        AutomationEventHandler handler = (_, _) => announced.Set();
+
+        Automation.AddAutomationEventHandler(
+            AutomationElement.LiveRegionChangedEvent,
+            liveStatus,
+            TreeScope.Element,
+            handler);
+
+        try
+        {
+            var invoke = (InvokePattern)refreshButton.GetCurrentPattern(InvokePattern.Pattern);
+            invoke.Invoke();
+
+            Assert.True(
+                announced.Wait(TimeSpan.FromSeconds(5)),
+                "Refreshing devices should raise a UI Automation LiveRegionChanged event for the connection status.");
+        }
+        finally
+        {
+            Automation.RemoveAutomationEventHandler(
+                AutomationElement.LiveRegionChangedEvent,
+                liveStatus,
+                handler);
+        }
+    }
+
+    private static AutomationElement FindByName(AutomationElement root, string name)
+    {
+        var element = root.FindFirst(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, name));
+
+        return element ?? throw new Xunit.Sdk.XunitException(
+            $"The UI Automation tree did not contain an element named '{name}'.");
+    }
+
+    private static Process LaunchDroidManager()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var appPath = Path.Combine(
+            repositoryRoot,
+            "src",
+            "DroidManager.App",
+            "bin",
+            "Release",
+            "net10.0-windows",
+            "DroidManager.exe");
+
+        Assert.True(File.Exists(appPath), $"Build the WPF app before running accessibility tests. Expected: {appPath}");
+
+        var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = appPath,
+            WorkingDirectory = repositoryRoot,
+            UseShellExecute = false
+        });
+
+        return process ?? throw new Xunit.Sdk.XunitException("Windows did not start DroidManager.");
+    }
+
+    private static AutomationElement WaitForMainWindow(Process process)
+    {
+        var timeout = Stopwatch.StartNew();
+
+        while (timeout.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            process.Refresh();
+
+            if (process.HasExited)
+            {
+                throw new Xunit.Sdk.XunitException(
+                    $"DroidManager exited before its main window appeared. Exit code: {process.ExitCode}.");
+            }
+
+            if (process.MainWindowHandle != IntPtr.Zero)
+            {
+                return AutomationElement.FromHandle(process.MainWindowHandle);
+            }
+
+            Thread.Sleep(100);
+        }
+
+        throw new Xunit.Sdk.XunitException("DroidManager's main window did not appear within 20 seconds.");
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "DroidManager.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate DroidManager.sln from the test output directory.");
+    }
+}
