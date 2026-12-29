@@ -40,7 +40,7 @@ public static class AdbPackagesParser
                 : null;
 
             string? apkPath = null;
-            var separatorIndex = value.IndexOf('=');
+            var separatorIndex = value.LastIndexOf('=');
             string packageName;
 
             if (separatorIndex >= 0)
