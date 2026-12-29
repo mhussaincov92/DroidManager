@@ -320,8 +320,64 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
-                <TextBlock Text="Planned: export base APKs and every installed split into readable app folders." Margin="16" TextWrapping="Wrap" />
+            <TabItem Header="APK backup" AutomationProperties.Name="APK backup" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="Select one app in Installed apps. Inspect the installed base APK and every split, then create an APK-only backup in a folder you choose."
+                                   FontSize="15" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Text="This copies installer files only. It does not copy app-private data, accounts, app settings or login sessions. Existing backups are never overwritten."
+                                   TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <Button x:Name="InspectSelectedApkSetButton"
+                                    Content="Inspect APK set"
+                                    Click="InspectSelectedApkSetButton_Click"
+                                    Focusable="True" IsTabStop="True"
+                                    AutomationProperties.Name="Inspect APK set for the selected Android app"
+                                    AutomationProperties.AutomationId="InspectSelectedApkSetButton"
+                                    AutomationProperties.HelpText="Reads the selected app's base APK and split APK paths from the selected authorised phone. It does not copy or change anything." />
+                            <Button x:Name="CreateApkBackupButton"
+                                    Content="Create APK backup" Margin="8,0,0,0"
+                                    Click="CreateApkBackupButton_Click"
+                                    Focusable="True" IsTabStop="True"
+                                    AutomationProperties.Name="Create an APK-only backup for the selected Android app"
+                                    AutomationProperties.AutomationId="CreateApkBackupButton"
+                                    AutomationProperties.HelpText="Copies one selected app's base APK and every reported split to a folder you choose, rechecks the installed file set, then writes a manifest and SHA-256 checksums. Does not copy private app data." />
+                            <Button x:Name="CancelApkBackupButton"
+                                    Content="Cancel backup" Margin="8,0,0,0"
+                                    Click="CancelApkBackupButton_Click"
+                                    Focusable="True" IsTabStop="True"
+                                    AutomationProperties.Name="Cancel the running APK backup"
+                                    AutomationProperties.AutomationId="CancelApkBackupButton"
+                                    AutomationProperties.HelpText="Stops an active APK copy and removes its incomplete temporary files. A leftover partial folder is never treated as a completed backup." />
+                        </WrapPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="ApkBackupStatusText" Grid.Row="1"
+                               Text="No APK set is inspected. Select an app, then choose Inspect APK set."
+                               Margin="0,0,0,8" TextWrapping="Wrap"
+                               AutomationProperties.Name="APK backup status"
+                               AutomationProperties.AutomationId="ApkBackupStatus"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <DataGrid x:Name="ApkBackupFilesGrid" Grid.Row="2"
+                              ItemsSource="{Binding ApkBackupFiles}"
+                              IsReadOnly="True" AutoGenerateColumns="False"
+                              CanUserAddRows="False" SelectionMode="Single"
+                              SelectionUnit="FullRow" HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              AutomationProperties.Name="Installed APK files for the selected Android app"
+                              AutomationProperties.AutomationId="ApkBackupFilesGrid"
+                              AutomationProperties.HelpText="Read-only list of installer APK files reported by Android. The base APK is listed first, followed by split APKs. Use arrow keys to review the component, filename and source path.">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="APK component" Binding="{Binding Component}" Width="*" />
+                            <DataGridTextColumn Header="APK filename" Binding="{Binding FileName}" Width="2*" />
+                            <DataGridTextColumn Header="Android source path" Binding="{Binding SourcePath}" Width="4*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
             </TabItem>
             <TabItem Header="Restore" AutomationProperties.Name="Restore, planned" AutomationProperties.AutomationId="RestoreTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: verify manifests and checksums, then reinstall single APKs or split APK sets." Margin="16" TextWrapping="Wrap" />

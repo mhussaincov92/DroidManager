@@ -41,7 +41,7 @@ public sealed class MainWindowAccessibilityTests
             "Devices",
             "Installed apps",
             "Permissions Explorer",
-            "APK backup, planned",
+            "APK backup",
             "Restore, planned",
             "Debloat, planned",
             "History, planned"
@@ -168,6 +168,55 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(
             WaitForText(window, "PackagePermissionsStatus", "No app selected"),
             "The Settings route action must explain that an app must be selected first.");
+
+
+        var apkBackupTab = FindByName(sections, "APK backup");
+        Assert.Equal(ControlType.TabItem, apkBackupTab.Current.ControlType);
+        Assert.True(apkBackupTab.Current.IsKeyboardFocusable);
+        ((SelectionItemPattern)apkBackupTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+        var inspectApkSetButton = FindByName(window, "Inspect APK set for the selected Android app");
+        Assert.Equal(ControlType.Button, inspectApkSetButton.Current.ControlType);
+        Assert.True(inspectApkSetButton.Current.IsEnabled, "The APK inspection action must remain keyboard reachable without an app selection.");
+        Assert.True(inspectApkSetButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(inspectApkSetButton.Current.HelpText));
+        ((InvokePattern)inspectApkSetButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "ApkBackupStatus", "No app selected"),
+            "The APK inspection action must explain that an app must be selected first.");
+
+        var createApkBackupButton = FindByName(window, "Create an APK-only backup for the selected Android app");
+        Assert.Equal(ControlType.Button, createApkBackupButton.Current.ControlType);
+        Assert.True(createApkBackupButton.Current.IsEnabled, "The APK backup action must remain keyboard reachable without an app selection.");
+        Assert.True(createApkBackupButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(createApkBackupButton.Current.HelpText));
+        ((InvokePattern)createApkBackupButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "ApkBackupStatus", "No app selected"),
+            "The APK backup action must explain that an app must be selected first.");
+
+        var cancelApkBackupButton = FindByName(window, "Cancel the running APK backup");
+        Assert.Equal(ControlType.Button, cancelApkBackupButton.Current.ControlType);
+        Assert.True(cancelApkBackupButton.Current.IsEnabled);
+        Assert.True(cancelApkBackupButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(cancelApkBackupButton.Current.HelpText));
+        ((InvokePattern)cancelApkBackupButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "ApkBackupStatus", "No APK backup is running"),
+            "The cancel action must explain that no backup is running.");
+
+        var apkBackupGrid = FindByName(window, "Installed APK files for the selected Android app");
+        Assert.Equal(ControlType.DataGrid, apkBackupGrid.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(apkBackupGrid.Current.HelpText));
+        var apkHeaders = apkBackupGrid.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
+            .Cast<AutomationElement>()
+            .Select(element => element.Current.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("APK component", apkHeaders);
+        Assert.Contains("APK filename", apkHeaders);
+        Assert.Contains("Android source path", apkHeaders);
 
         var changePermissionButton = FindByName(window, "Change the selected Android runtime permission");
         Assert.Equal(ControlType.Button, changePermissionButton.Current.ControlType);

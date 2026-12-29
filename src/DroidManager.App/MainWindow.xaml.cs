@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Automation.Peers;
 using System.Windows.Data;
 using DroidManager.App.Services;
@@ -19,6 +20,10 @@ public partial class MainWindow : Window
     private bool _isLoadingPackageDetails;
     private bool _isLoadingPackagePermissions;
     private bool _isChangingPackagePermission;
+    private bool _isInspectingApkSet;
+    private bool _isBackingUpApkSet;
+    private CancellationTokenSource? _apkBackupCancellation;
+    private string? _apkBackupPackageName;
     private string? _packageInventorySerial;
     private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
@@ -29,6 +34,7 @@ public partial class MainWindow : Window
     public ObservableCollection<AndroidDevice> Devices { get; } = new();
     public ObservableCollection<InstalledPackage> Packages { get; } = new();
     public ObservableCollection<InstalledPackagePermission> PackagePermissions { get; } = new();
+    public ObservableCollection<InstalledApkPath> ApkBackupFiles { get; } = new();
     public ICollectionView UserPackagesView => _userPackagesSource.View;
     public ICollectionView SystemPackagesView => _systemPackagesSource.View;
 
@@ -83,6 +89,9 @@ public partial class MainWindow : Window
         Packages.Clear();
         PackagePermissions.Clear();
         _permissionsPackageName = null;
+        ApkBackupFiles.Clear();
+        _apkBackupPackageName = null;
+        SetLiveText(ApkBackupStatusText, "No APK set is inspected. Select an app, then choose Inspect APK set.");
         UpdatePackageSearchSummary();
         SetLiveText(PackagePermissionsStatusText, "No permission results are loaded. Load an app inventory and select an app first.");
     }
@@ -159,6 +168,28 @@ public partial class MainWindow : Window
         await OpenSelectedSpecialAccessSettingsAsync();
     }
 
+    private async void InspectSelectedApkSetButton_Click(object sender, RoutedEventArgs e)
+    {
+        await InspectSelectedApkSetAsync();
+    }
+
+    private async void CreateApkBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        await CreateApkBackupAsync();
+    }
+
+    private void CancelApkBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_apkBackupCancellation is null)
+        {
+            SetLiveText(ApkBackupStatusText, "No APK backup is running.");
+            return;
+        }
+
+        SetLiveText(ApkBackupStatusText, "Cancellation requested. The current ADB transfer will be stopped and its incomplete files removed.");
+        _apkBackupCancellation.Cancel();
+    }
+
     private void PackagePermissionsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
@@ -189,6 +220,13 @@ public partial class MainWindow : Window
 
         PackagePermissions.Clear();
         _permissionsPackageName = null;
+        ApkBackupFiles.Clear();
+        _apkBackupPackageName = null;
+        SetLiveText(
+            ApkBackupStatusText,
+            selected is null
+                ? "No app selected. Open Installed apps, select an app row, then inspect its APK set."
+                : $"Selected {selected.DisplayLabel}. Choose Inspect APK set to list its base and split APK files.");
         SetLiveText(
             PackagePermissionsStatusText,
             selected is null
@@ -201,6 +239,350 @@ public partial class MainWindow : Window
         return PackageTypeTabs.SelectedIndex == 0
             ? UserPackagesGrid.SelectedItem as InstalledPackage
             : SystemPackagesGrid.SelectedItem as InstalledPackage;
+    }
+
+    private bool TryGetApkBackupTarget(out AndroidDevice? device, out InstalledPackage? package)
+    {
+        device = null;
+        package = GetSelectedPackage();
+        if (package is null)
+        {
+            SetLiveText(ApkBackupStatusText, "No app selected. Open Installed apps and select one app row first.");
+            return false;
+        }
+
+        if (DevicesGrid.SelectedItem is not AndroidDevice selectedDevice)
+        {
+            SetLiveText(ApkBackupStatusText, "No device selected. Open Devices, select one authorised phone, and load its installed apps.");
+            return false;
+        }
+
+        if (!selectedDevice.IsAuthorised)
+        {
+            SetLiveText(ApkBackupStatusText, $"The selected device is {selectedDevice.State}. Authorise it with USB debugging before inspecting APK files.");
+            return false;
+        }
+
+        if (!string.Equals(_packageInventorySerial, selectedDevice.Serial, StringComparison.Ordinal))
+        {
+            SetLiveText(ApkBackupStatusText, "The app inventory does not belong to the currently selected device. Reload installed apps before continuing.");
+            return false;
+        }
+
+        device = selectedDevice;
+        return true;
+    }
+
+    private async Task<IReadOnlyList<InstalledApkPath>> ReadSelectedApkPathsAsync(
+        AndroidDevice device,
+        InstalledPackage package,
+        CancellationToken cancellationToken)
+    {
+        var result = await _adb.RunPackageApkPathsAsync(device.Serial, package.PackageName, cancellationToken);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(result.StandardError)
+                    ? "Android could not return the installed APK paths for this app."
+                    : result.StandardError);
+        }
+
+        var apks = AdbPackageApkPathParser.Parse(result.StandardOutput);
+        if (apks.Count == 0)
+        {
+            throw new InvalidOperationException("Android did not report any installed APK files for this package.");
+        }
+
+        return apks;
+    }
+
+    private async Task InspectSelectedApkSetAsync()
+    {
+        if (_isInspectingApkSet || _isBackingUpApkSet)
+        {
+            return;
+        }
+
+        if (!TryGetApkBackupTarget(out var device, out var package)
+            || device is null
+            || package is null)
+        {
+            return;
+        }
+
+        _isInspectingApkSet = true;
+        ApkBackupFiles.Clear();
+        _apkBackupPackageName = null;
+        SetLiveText(ApkBackupStatusText, $"Reading the installed APK list for {package.DisplayLabel} from {device.DisplayModel}…");
+
+        try
+        {
+            var apks = await ReadSelectedApkPathsAsync(device, package, CancellationToken.None);
+            EnsureBackupSelectionStillMatches(device, package);
+
+            foreach (var apk in apks)
+            {
+                ApkBackupFiles.Add(apk);
+            }
+
+            _apkBackupPackageName = package.PackageName;
+            SetLiveText(
+                ApkBackupStatusText,
+                $"Found {apks.Count} installer APK file(s) for {package.DisplayLabel}: one base APK and {apks.Count - 1} split APK(s). This was an inspection only; no files have been copied.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or IOException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            ApkBackupFiles.Clear();
+            _apkBackupPackageName = null;
+            SetLiveText(ApkBackupStatusText, $"Could not inspect the APK set: {ex.Message}");
+        }
+        finally
+        {
+            _isInspectingApkSet = false;
+        }
+    }
+
+    private async Task CreateApkBackupAsync()
+    {
+        if (_isBackingUpApkSet || _isInspectingApkSet)
+        {
+            return;
+        }
+
+        if (!TryGetApkBackupTarget(out var device, out var package)
+            || device is null
+            || package is null)
+        {
+            return;
+        }
+
+        _isBackingUpApkSet = true;
+        using var cancellation = new CancellationTokenSource();
+        _apkBackupCancellation = cancellation;
+        string? stagingDirectory = null;
+
+        try
+        {
+            ApkBackupFiles.Clear();
+            _apkBackupPackageName = null;
+            SetLiveText(ApkBackupStatusText, $"Checking the installed APK set for {package.DisplayLabel} before export…");
+
+            var expectedApks = await ReadSelectedApkPathsAsync(device, package, cancellation.Token);
+            EnsureBackupSelectionStillMatches(device, package);
+
+            foreach (var apk in expectedApks)
+            {
+                ApkBackupFiles.Add(apk);
+            }
+
+            _apkBackupPackageName = package.PackageName;
+
+            var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            var initialDirectory = Directory.Exists(documents)
+                ? documents
+                : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            var folderDialog = new OpenFolderDialog
+            {
+                Title = "Choose the folder where DroidManager should save this APK backup",
+                InitialDirectory = initialDirectory,
+                Multiselect = false
+            };
+
+            if (folderDialog.ShowDialog(this) != true)
+            {
+                SetLiveText(ApkBackupStatusText, "Backup cancelled before copying. No APK files were written.");
+                return;
+            }
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            EnsureBackupSelectionStillMatches(device, package);
+
+            var outputRoot = Path.GetFullPath(folderDialog.FolderName);
+            var safeDeviceAlias = SafeWindowsFolderName(device.DisplayModel, "Android device");
+            var safeAppName = SafeWindowsFolderName(package.DisplayLabel, "Android app");
+            var deviceDirectory = Path.Combine(outputRoot, safeDeviceAlias);
+            Directory.CreateDirectory(deviceDirectory);
+
+            var appFolderName = $"{safeAppName} [{package.PackageName}]";
+            var finalDirectory = GetAvailableBackupDirectory(deviceDirectory, appFolderName);
+            stagingDirectory = Path.Combine(
+                deviceDirectory,
+                $".{package.PackageName}.{Guid.NewGuid():N}.partial");
+            Directory.CreateDirectory(stagingDirectory);
+
+            for (var index = 0; index < expectedApks.Count; index++)
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                EnsureBackupSelectionStillMatches(device, package);
+
+                var apk = expectedApks[index];
+                var localPath = Path.Combine(stagingDirectory, apk.FileName);
+                SetLiveText(
+                    ApkBackupStatusText,
+                    $"Copying APK {index + 1} of {expectedApks.Count}: {apk.FileName}. Large files may take several minutes.");
+
+                var pull = await _adb.RunPullApkAsync(
+                    device.Serial,
+                    apk,
+                    localPath,
+                    cancellation.Token);
+
+                if (!pull.Success)
+                {
+                    throw new IOException(
+                        string.IsNullOrWhiteSpace(pull.StandardError)
+                            ? $"ADB could not copy {apk.FileName} from the phone."
+                            : pull.StandardError);
+                }
+
+                var copiedFile = new FileInfo(localPath);
+                copiedFile.Refresh();
+                if (!copiedFile.Exists || copiedFile.Length <= 0)
+                {
+                    throw new IOException($"ADB did not create a non-empty local file for {apk.FileName}.");
+                }
+            }
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            EnsureBackupSelectionStillMatches(device, package);
+            SetLiveText(ApkBackupStatusText, "All APK files were copied. Checking that Android's installed APK set has not changed…");
+
+            var finalApks = await ReadSelectedApkPathsAsync(device, package, cancellation.Token);
+            if (!SameApkSet(expectedApks, finalApks))
+            {
+                throw new IOException("The installed APK list changed during the copy. The export has been cancelled so it cannot be mistaken for a consistent backup.");
+            }
+
+            EnsureBackupSelectionStillMatches(device, package);
+            SetLiveText(ApkBackupStatusText, "Calculating SHA-256 hashes and writing the backup manifest…");
+
+            await ApkBackupManifestWriter.WriteAsync(
+                stagingDirectory,
+                package.PackageName,
+                package.DisplayLabel,
+                package.VersionName,
+                package.VersionCode,
+                safeDeviceAlias,
+                device.DisplayModel,
+                expectedApks,
+                AppVersion.Current,
+                cancellationToken: cancellation.Token);
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            EnsureBackupSelectionStillMatches(device, package);
+            Directory.Move(stagingDirectory, finalDirectory);
+            stagingDirectory = null;
+
+            SetLiveText(
+                ApkBackupStatusText,
+                $"APK backup complete for {package.DisplayLabel}. Saved {expectedApks.Count} file(s), including every reported split. The manifest and SHA-256 checksums were written. Folder: {finalDirectory}. App-private data and login sessions are not included.");
+            SetLiveText(FooterStatusText, $"Completed APK-only backup for {package.PackageName}. No app settings or private data were copied.");
+        }
+        catch (OperationCanceledException)
+        {
+            var cleanupMessage = TryDeleteStagingDirectory(stagingDirectory);
+            stagingDirectory = null;
+            SetLiveText(
+                ApkBackupStatusText,
+                string.IsNullOrWhiteSpace(cleanupMessage)
+                    ? "APK backup cancelled. Incomplete temporary files were removed; no complete backup was added."
+                    : $"APK backup cancelled. Temporary files could not be removed and remain marked as incomplete at {cleanupMessage}");
+        }
+        catch (Exception ex)
+        {
+            var cleanupMessage = TryDeleteStagingDirectory(stagingDirectory);
+            stagingDirectory = null;
+            SetLiveText(
+                ApkBackupStatusText,
+                string.IsNullOrWhiteSpace(cleanupMessage)
+                    ? $"APK backup failed. Incomplete files were removed and no complete backup was added. {ex.Message}"
+                    : $"APK backup failed. The incomplete staging folder could not be removed: {cleanupMessage}. It has no completed backup status. {ex.Message}");
+            SetLiveText(FooterStatusText, "APK export did not complete. No Android app permissions, settings or private data were changed.");
+        }
+        finally
+        {
+            _apkBackupCancellation = null;
+            _isBackingUpApkSet = false;
+        }
+    }
+
+    private void EnsureBackupSelectionStillMatches(AndroidDevice device, InstalledPackage package)
+    {
+        if (DevicesGrid.SelectedItem is not AndroidDevice currentDevice
+            || !currentDevice.IsAuthorised
+            || !string.Equals(currentDevice.Serial, device.Serial, StringComparison.Ordinal)
+            || !string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal)
+            || !string.Equals(GetSelectedPackage()?.PackageName, package.PackageName, StringComparison.Ordinal))
+        {
+            throw new OperationCanceledException("The selected device or app changed during the backup.");
+        }
+    }
+
+    private static bool SameApkSet(
+        IReadOnlyList<InstalledApkPath> first,
+        IReadOnlyList<InstalledApkPath> second)
+    {
+        return first.Count == second.Count
+            && first.Select(apk => apk.SourcePath).ToHashSet(StringComparer.Ordinal)
+                .SetEquals(second.Select(apk => apk.SourcePath));
+    }
+
+    private static string SafeWindowsFolderName(string value, string fallback)
+    {
+        var invalid = new HashSet<char>(new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' });
+        var safe = new string(value
+            .Select(character => char.IsControl(character) || invalid.Contains(character) ? '_' : character)
+            .ToArray())
+            .Trim()
+            .TrimEnd('.', ' ');
+
+        if (string.IsNullOrWhiteSpace(safe))
+        {
+            safe = fallback;
+        }
+
+        var stem = safe.Split('.')[0];
+        if (new[]
+            {
+                "CON", "PRN", "AUX", "NUL",
+                "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+                "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+            }.Contains(stem, StringComparer.OrdinalIgnoreCase))
+        {
+            safe = "_" + safe;
+        }
+
+        return safe;
+    }
+
+    private static string GetAvailableBackupDirectory(string parent, string baseName)
+    {
+        var candidate = Path.Combine(parent, baseName);
+        for (var suffix = 2; Directory.Exists(candidate) || File.Exists(candidate); suffix++)
+        {
+            candidate = Path.Combine(parent, $"{baseName} ({suffix})");
+        }
+
+        return candidate;
+    }
+
+    private static string? TryDeleteStagingDirectory(string? stagingDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(stagingDirectory) || !Directory.Exists(stagingDirectory))
+        {
+            return null;
+        }
+
+        try
+        {
+            Directory.Delete(stagingDirectory, recursive: true);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return stagingDirectory;
+        }
     }
 
     private void ReplacePackage(InstalledPackage original, InstalledPackage updated)
