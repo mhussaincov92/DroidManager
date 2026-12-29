@@ -170,6 +170,7 @@
                                AutomationProperties.AutomationId="PackageDetailsStatus" />
                     <TabControl x:Name="PackageTypeTabs"
                                 Grid.Row="3"
+                                SelectionChanged="PackageTypeTabs_SelectionChanged"
                                 AutomationProperties.Name="Installed app types"
                                 AutomationProperties.AutomationId="PackageTypeTabs"
                                 Focusable="True">
