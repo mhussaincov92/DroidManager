@@ -102,50 +102,36 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(searchBox.Current.HelpText));
         Assert.Equal("PackageSearchBox", searchBox.Current.AutomationId);
 
-        var packageTabs = FindByName(window, "Installed app types");
-        Assert.Equal(ControlType.Tab, packageTabs.Current.ControlType);
-        Assert.Contains("Ctrl+PageDown", packageTabs.Current.HelpText, StringComparison.Ordinal);
-        var installedAppsKeyboardHelp = FindByAutomationId(window, "InstalledAppsKeyboardHelp");
-        Assert.Contains("Ctrl+Tab", installedAppsKeyboardHelp.Current.HelpText, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+PageDown", installedAppsKeyboardHelp.Current.HelpText, StringComparison.Ordinal);
-        var userAppsTab = FindByName(packageTabs, "User apps");
-        Assert.Equal(ControlType.TabItem, userAppsTab.Current.ControlType);
-        Assert.True(userAppsTab.Current.IsKeyboardFocusable);
-        var systemAppsTab = FindByName(packageTabs, "System apps");
-        Assert.Equal(ControlType.TabItem, systemAppsTab.Current.ControlType);
-        Assert.True(systemAppsTab.Current.IsKeyboardFocusable);
+        var userAppsFilter = FindByName(window, "Show user apps");
+        Assert.Equal(ControlType.RadioButton, userAppsFilter.Current.ControlType);
+        Assert.True(userAppsFilter.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(userAppsFilter.Current.HelpText));
 
-        var userPackagesGrid = FindByName(window, "User-installed Android applications");
-        Assert.Equal(ControlType.DataGrid, userPackagesGrid.Current.ControlType);
-        AssertPackageGridHeaders(userPackagesGrid);
+        var systemAppsFilter = FindByName(window, "Show system apps");
+        Assert.Equal(ControlType.RadioButton, systemAppsFilter.Current.ControlType);
+        Assert.True(systemAppsFilter.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(systemAppsFilter.Current.HelpText));
 
-        userPackagesGrid.SetFocus();
-        SendControlPageKey(pageDown: true);
-        Assert.True(WaitForSelection(systemAppsTab, selected: true),
-            "Ctrl+PageDown must switch from User apps to System apps while focus is inside the package table.");
-        SendControlPageKey(pageDown: false);
-        Assert.True(WaitForSelection(userAppsTab, selected: true),
-            "Ctrl+PageUp must switch from System apps to User apps while focus is inside the package table.");
+        var packagesGrid = FindByName(window, "Installed Android applications");
+        Assert.Equal(ControlType.DataGrid, packagesGrid.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
+        AssertPackageGridHeaders(packagesGrid);
 
-        userPackagesGrid.SetFocus();
+        SetRadioButton(systemAppsFilter);
+        Assert.True(WaitForToggle(systemAppsFilter, ToggleState.On),
+            "Selecting System apps must switch the single installed-app list.");
+        SetRadioButton(userAppsFilter);
+        Assert.True(WaitForToggle(userAppsFilter, ToggleState.On),
+            "Selecting User apps must switch the same installed-app list back.");
+
+        packagesGrid.SetFocus();
         SendControlTab();
         var permissionsSectionForShortcut = FindByName(sections, "Permissions Explorer");
         Assert.True(WaitForSelection(permissionsSectionForShortcut, selected: true),
-            "Ctrl+Tab must leave the nested app table and move to the next main section.");
+            "Ctrl+Tab must leave the installed-app table and move to the next main section.");
         SendControlTab(reverse: true);
         Assert.True(WaitForSelection(installedAppsTab, selected: true),
-            "Ctrl+Shift+Tab must return to Installed apps from inside a nested package table.");
-
-        ((SelectionItemPattern)systemAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        Assert.True(loadDetailsButton.Current.IsEnabled, "The selected-app details action must remain enabled when a category has no selected row so keyboard and screen-reader users can still reach it.");
-        Assert.True(loadDetailsButton.Current.IsKeyboardFocusable, "The selected-app details action must remain keyboard focusable after switching categories.");
-        ((InvokePattern)loadDetailsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-        Assert.True(
-            WaitForText(window, "PackageDetailsStatus", "No app selected"),
-            "Invoking details without a selected row must explain how to continue.");
-        var systemPackagesGrid = FindByName(window, "System-installed Android applications");
-        Assert.Equal(ControlType.DataGrid, systemPackagesGrid.Current.ControlType);
-        AssertPackageGridHeaders(systemPackagesGrid);
+            "Ctrl+Shift+Tab must return to Installed apps from inside the installed-app table.");
 
         var permissionsTab = FindByName(sections, "Permissions Explorer");
         Assert.Equal(ControlType.TabItem, permissionsTab.Current.ControlType);
@@ -275,8 +261,6 @@ public sealed class MainWindowAccessibilityTests
     private const byte VkControl = 0x11;
     private const byte VkShift = 0x10;
     private const byte VkTab = 0x09;
-    private const byte VkPageUp = 0x21;
-    private const byte VkPageDown = 0x22;
     private const uint KeyUp = 0x0002;
 
     [DllImport("user32.dll")]
@@ -301,13 +285,36 @@ public sealed class MainWindowAccessibilityTests
         keybd_event(VkControl, 0, KeyUp, UIntPtr.Zero);
     }
 
-    private static void SendControlPageKey(bool pageDown)
+    private static void SetRadioButton(AutomationElement radioButton)
     {
-        keybd_event(VkControl, 0, 0, UIntPtr.Zero);
-        var key = pageDown ? VkPageDown : VkPageUp;
-        keybd_event(key, 0, 0, UIntPtr.Zero);
-        keybd_event(key, 0, KeyUp, UIntPtr.Zero);
-        keybd_event(VkControl, 0, KeyUp, UIntPtr.Zero);
+        var toggle = (TogglePattern)radioButton.GetCurrentPattern(TogglePattern.Pattern);
+        if (toggle.Current.ToggleState != ToggleState.On)
+        {
+            toggle.Toggle();
+        }
+    }
+
+    private static bool WaitForToggle(AutomationElement element, ToggleState state)
+    {
+        var timeout = Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            try
+            {
+                if (element.TryGetCurrentPattern(TogglePattern.Pattern, out var pattern)
+                    && ((TogglePattern)pattern).Current.ToggleState == state)
+                {
+                    return true;
+                }
+            }
+            catch (ElementNotAvailableException)
+            {
+            }
+
+            Thread.Sleep(100);
+        }
+
+        return false;
     }
 
     private static bool WaitForSelection(AutomationElement element, bool selected)

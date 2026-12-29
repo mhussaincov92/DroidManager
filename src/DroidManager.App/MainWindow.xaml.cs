@@ -30,31 +30,24 @@ public partial class MainWindow : Window
     private string? _packageInventorySerial;
     private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
+    private bool _showSystemApps;
 
-    private readonly CollectionViewSource _userPackagesSource = new();
-    private readonly CollectionViewSource _systemPackagesSource = new();
+    private readonly CollectionViewSource _packagesSource = new();
 
     public ObservableCollection<AndroidDevice> Devices { get; } = new();
     public ObservableCollection<InstalledPackage> Packages { get; } = new();
     public ObservableCollection<InstalledPackagePermission> PackagePermissions { get; } = new();
     public ObservableCollection<InstalledApkPath> ApkBackupFiles { get; } = new();
-    public ICollectionView UserPackagesView => _userPackagesSource.View;
-    public ICollectionView SystemPackagesView => _systemPackagesSource.View;
+    public ICollectionView PackagesView => _packagesSource.View;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        _userPackagesSource.Source = Packages;
-        _userPackagesSource.Filter += (_, args) =>
+        _packagesSource.Source = Packages;
+        _packagesSource.Filter += (_, args) =>
             args.Accepted = args.Item is InstalledPackage package
-                && !package.IsSystem
-                && InstalledPackageSearch.Matches(package, _packageSearchText);
-
-        _systemPackagesSource.Source = Packages;
-        _systemPackagesSource.Filter += (_, args) =>
-            args.Accepted = args.Item is InstalledPackage package
-                && package.IsSystem
+                && package.IsSystem == _showSystemApps
                 && InstalledPackageSearch.Matches(package, _packageSearchText);
 
         DataContext = this;
@@ -92,26 +85,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (MainSections.SelectedIndex == 1 && key is Key.PageUp or Key.PageDown)
-        {
-            var direction = key == Key.PageDown ? 1 : -1;
-            var nextIndex = (PackageTypeTabs.SelectedIndex + direction + PackageTypeTabs.Items.Count)
-                % PackageTypeTabs.Items.Count;
-            PackageTypeTabs.SelectedIndex = nextIndex;
-            e.Handled = true;
-
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-            {
-                (nextIndex == 0 ? UserPackagesGrid : SystemPackagesGrid).Focus();
-            }));
-        }
+        // Installed apps uses one list and two ordinary radio filters; there
+        // is no nested tab control to trap keyboard focus.
     }
 
     private void PackageSearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         _packageSearchText = PackageSearchBox.Text;
-        UserPackagesView.Refresh();
-        SystemPackagesView.Refresh();
+        PackagesView.Refresh();
         UpdatePackageSearchSummary();
     }
 
@@ -119,18 +100,17 @@ public partial class MainWindow : Window
     {
         if (Packages.Count == 0)
         {
-            PackageSearchResultsText.Text = "Search filters both tabs by package name, APK path or Android UID.";
+            PackageSearchResultsText.Text = "Search filters the selected app list by friendly name, package ID or Android UID.";
             return;
         }
 
-        var userTotal = Packages.Count(package => !package.IsSystem);
-        var systemTotal = Packages.Count - userTotal;
-        var userVisible = UserPackagesView.Cast<InstalledPackage>().Count();
-        var systemVisible = SystemPackagesView.Cast<InstalledPackage>().Count();
+        var category = _showSystemApps ? "system apps" : "user apps";
+        var total = Packages.Count(package => package.IsSystem == _showSystemApps);
+        var visible = PackagesView.Cast<InstalledPackage>().Count();
 
         PackageSearchResultsText.Text = string.IsNullOrWhiteSpace(_packageSearchText)
-            ? $"Showing {userVisible} user apps and {systemVisible} system apps."
-            : $"Search results: {userVisible} of {userTotal} user apps and {systemVisible} of {systemTotal} system apps.";
+            ? $"Showing {visible} {category}."
+            : $"Search results: {visible} of {total} {category}.";
     }
 
     private void ClearPackageInventory()
@@ -170,18 +150,26 @@ public partial class MainWindow : Window
         await LoadInstalledAppsAsync();
     }
 
-    private void PackageTypeTabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void PackageTypeFilter_Checked(object sender, RoutedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, PackageTypeTabs))
+        if (sender is not RadioButton filter || filter.Tag is not string tag)
         {
             return;
         }
 
-        var selected = GetSelectedPackage();
-        PackageDetailsStatusText.Text = selected is null
-            ? "Select an app in the active User apps or System apps tab to read its version details."
-            : $"Selected {selected.DisplayLabel}. Choose Read details for selected app to inspect its version information.";
-        ResetPermissionResultsForSelection(selected);
+        _showSystemApps = tag.Equals("System", StringComparison.Ordinal);
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        PackagesView.Refresh();
+        PackagesGrid.SelectedItem = null;
+        var category = _showSystemApps ? "system apps" : "user apps";
+        PackageDetailsStatusText.Text = $"Showing {category}. Select an app in the list, then choose Read details for selected app.";
+        ResetPermissionResultsForSelection(null);
+        UpdatePackageSearchSummary();
+        SetLiveText(PackagesStatusText, $"The app list now shows {category}. Use the other radio button to switch categories.");
     }
 
     private void PackageGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -283,12 +271,8 @@ public partial class MainWindow : Window
                 : $"Selected {selected.DisplayLabel}. Choose Read permissions for selected app to inspect its Android permissions.");
     }
 
-    private InstalledPackage? GetSelectedPackage()
-    {
-        return PackageTypeTabs.SelectedIndex == 0
-            ? UserPackagesGrid.SelectedItem as InstalledPackage
-            : SystemPackagesGrid.SelectedItem as InstalledPackage;
-    }
+    private InstalledPackage? GetSelectedPackage() =>
+        PackagesGrid.SelectedItem as InstalledPackage;
 
     private bool TryGetApkBackupTarget(out AndroidDevice? device, out InstalledPackage? package)
     {
@@ -677,16 +661,10 @@ public partial class MainWindow : Window
         }
 
         Packages[index] = updated;
-        UserPackagesView.Refresh();
-        SystemPackagesView.Refresh();
-
-        if (updated.IsSystem)
+        PackagesView.Refresh();
+        if (updated.IsSystem == _showSystemApps)
         {
-            SystemPackagesGrid.SelectedItem = updated;
-        }
-        else
-        {
-            UserPackagesGrid.SelectedItem = updated;
+            PackagesGrid.SelectedItem = updated;
         }
     }
 
@@ -797,7 +775,7 @@ public partial class MainWindow : Window
         var package = GetSelectedPackage();
         if (package is null)
         {
-            SetLiveText(PackageDetailsStatusText, "No app selected. Select a row in User apps or System apps first.");
+            SetLiveText(PackageDetailsStatusText, "No app selected. Select a row in the installed-app list first.");
             return;
         }
 
