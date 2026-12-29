@@ -57,7 +57,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The automated tests check the window and control names, keyboard focusability, tab names, data-grid headers, live-region settings and live-region announcements. They also open the About screen and inspect its accessible information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. The automated tests check the window and control names, keyboard focusability, tab names, data-grid headers, live-region announcement events. They also open the About screen and inspect its accessible information.
 
 Run it on Windows with an interactive desktop:
 

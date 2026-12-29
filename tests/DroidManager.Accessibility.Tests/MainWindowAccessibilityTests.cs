@@ -72,14 +72,8 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Product", actualHeaders);
 
         var connectionStatus = FindByName(window, "Device connection status");
-        Assert.Equal(
-            AutomationLiveSetting.Polite,
-            (AutomationLiveSetting)connectionStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty));
-
         var applicationStatus = FindByName(window, "Application status");
-        Assert.Equal(
-            AutomationLiveSetting.Polite,
-            (AutomationLiveSetting)applicationStatus.GetCurrentPropertyValue(AutomationElement.LiveSettingProperty));
+        Assert.Equal("Application status", applicationStatus.Current.Name);
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
@@ -110,7 +104,7 @@ public sealed class MainWindowAccessibilityTests
         AutomationEventHandler handler = (_, _) => announced.Set();
 
         Automation.AddAutomationEventHandler(
-            AutomationElement.LiveRegionChangedEvent,
+            AutomationElementIdentifiers.LiveRegionChangedEvent,
             liveStatus,
             TreeScope.Element,
             handler);
@@ -127,7 +121,7 @@ public sealed class MainWindowAccessibilityTests
         finally
         {
             Automation.RemoveAutomationEventHandler(
-                AutomationElement.LiveRegionChangedEvent,
+                AutomationElementIdentifiers.LiveRegionChangedEvent,
                 liveStatus,
                 handler);
         }

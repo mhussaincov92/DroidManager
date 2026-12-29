@@ -15,7 +15,7 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - A named, focusable tabs control and the accessible name/role of every tab.
 - The connected-device grid's accessible name, role and help text.
 - The names of all four data-grid column headers.
-- Polite live-region configuration on both status messages.
+- A UI Automation live-region announcement event when the connection status changes.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
 
