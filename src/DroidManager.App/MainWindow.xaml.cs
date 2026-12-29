@@ -41,7 +41,6 @@ public partial class MainWindow : Window
         }
 
         _isRefreshing = true;
-        RefreshDevicesButton.IsEnabled = false;
         SetLiveText(ConnectionStatusText, "Checking ADB and connected devices…");
         SetLiveText(FooterStatusText, "Running read-only command: adb devices -l");
 
@@ -77,7 +76,6 @@ public partial class MainWindow : Window
         }
         finally
         {
-            RefreshDevicesButton.IsEnabled = true;
             _isRefreshing = false;
         }
     }
