@@ -247,8 +247,8 @@ public static class ApkBackupManifestWriter
     private static bool IsSafeWindowsFileName(string fileName)
     {
         if (fileName is "." or ".."
-            || fileName.EndsWith(' ')
-            || fileName.EndsWith('.')
+            || fileName.EndsWith(" ", StringComparison.Ordinal)
+            || fileName.EndsWith(".", StringComparison.Ordinal)
             || fileName.Any(character =>
                 char.IsControl(character)
                 || character is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*'))
