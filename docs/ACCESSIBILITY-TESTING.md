@@ -14,7 +14,9 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - Named, keyboard-focusable buttons for refresh, update checking, About and installed-app loading.
 - A named, focusable tabs control and the accessible name/role of every tab.
 - The connected-device grid's accessible name, role, help text and column headers.
-- The installed-package grid's accessible name, role and column headers.
+- Separate User apps and System apps tabs with accessible names, tab roles and keyboard focus.
+- The two read-only package grids' accessible names, help text, roles and column headers.
+- A keyboard-focusable search field with a clear help text explaining that it filters both tabs by package name, APK path or UID.
 - A clear status message when the user requests an inventory without selecting a device.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
@@ -26,7 +28,7 @@ The test is Windows-only and requires an interactive desktop. It is run in its o
 As features are added, write UIA tests for the user-visible workflow:
 
 1. Device inventory: row/column semantics, selected device, offline/unauthorised states and refresh focus retention.
-2. Installed-app inventory: accessible search/filter, app detail labels, version/installer information and refresh announcement.
+2. Installed-app inventory: separate User apps and System apps tabs, shared accessible search/filter, app detail labels, version/installer information and refresh announcement.
 3. APK export: app selection, base/split file list, progress announcement, completion summary and actionable errors.
 4. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
 5. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.

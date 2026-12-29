@@ -22,7 +22,8 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Select one authorised device for package queries; pass its serial explicitly to ADB.
 - [x] Basic read-only package inventory: package name, APK path, UID and system/user classification.
 - [ ] Package detail panel: app label, version, installer and enabled state.
-- [ ] Search, filter and export inventory as JSON or accessible CSV.
+- [x] Separate User apps and System apps tabs with shared local search by package name, APK path or UID.
+- [ ] Export inventory as JSON or accessible CSV.
 
 ## P2 — APK backup library
 

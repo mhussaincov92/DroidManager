@@ -33,7 +33,7 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | Device connection | Detect ADB, list devices and explain connection state | Implemented: read-only |
 | Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; first release not yet published |
 | About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
-| Installed apps | Read-only package names, APK paths, UIDs and system/user classification for one selected authorised device | Implemented: basic inventory |
+| Installed apps | Read-only package inventory for one selected authorised device, split into User apps and System apps with shared local search | Implemented |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
 | Restore | Verify backups and reinstall one APK or a complete split set | Planned |
@@ -46,7 +46,7 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 
 Open **Devices** and select one authorised device row. Open **Installed apps** and choose **Load installed apps for selected device**. DroidManager runs read-only Package Manager queries, pins both commands to the selected serial with ADB's `-s` option, and displays package type, package name, APK path and Android UID.
 
-The list is intentionally basic for now. App labels, version details, installer information and enabled state are later inventory work. The package scan does not install, remove, enable or disable anything.
+The inventory is split into **User apps** and **System apps** tabs. The **Search installed Android apps** field filters both tabs by package name, APK path or Android UID. Searching is local against the loaded inventory; it does not send more commands to the phone. App labels, version details, installer information and enabled state are later inventory work. The package scan does not install, remove, enable or disable anything.
 
 ## Updates and releases
 
@@ -63,7 +63,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the no-device-selected message, live-region announcement events, and About-screen information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the no-device-selected message, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 

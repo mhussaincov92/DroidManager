@@ -116,41 +116,96 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
                         <Button x:Name="LoadInstalledAppsButton"
                                 Content="Load installed apps for selected device"
+                                HorizontalAlignment="Left"
                                 Click="LoadInstalledAppsButton_Click"
                                 AutomationProperties.Name="Load installed apps for the selected Android device"
                                 AutomationProperties.AutomationId="LoadInstalledAppsButton"
                                 AutomationProperties.HelpText="Select one authorised device on the Devices tab first. Reads package information only; it does not change the phone." />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0">
+                            <TextBlock Text="Search packages"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,8,0" />
+                            <TextBox x:Name="PackageSearchBox"
+                                     Width="360"
+                                     MinWidth="220"
+                                     TextChanged="PackageSearchBox_TextChanged"
+                                     AutomationProperties.Name="Search installed Android apps"
+                                     AutomationProperties.AutomationId="PackageSearchBox"
+                                     AutomationProperties.HelpText="Filters both User apps and System apps by package name, APK path or Android UID. Leave blank to show all packages." />
+                        </StackPanel>
+                        <TextBlock x:Name="PackageSearchResultsText"
+                                   Text="Search filters both tabs by package name, APK path or Android UID."
+                                   Margin="0,4,0,0"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.Name="Package search results summary"
+                                   AutomationProperties.AutomationId="PackageSearchResults" />
                     </StackPanel>
                     <TextBlock x:Name="PackagesStatusText"
                                Grid.Row="1"
                                Text="No package inventory loaded. Select a device on the Devices tab, then choose Load installed apps."
                                Margin="0,0,0,8"
                                TextWrapping="Wrap"
-                                           AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.AutomationId="InstalledAppsStatus" />
-                    <DataGrid x:Name="PackagesGrid"
-                              Grid.Row="2"
-                              ItemsSource="{Binding Packages}"
-                              IsReadOnly="True"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              SelectionMode="Single"
-                              SelectionUnit="FullRow"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              AutomationProperties.Name="Installed Android applications"
-                              AutomationProperties.AutomationId="InstalledPackagesGrid"
-                              AutomationProperties.HelpText="Read-only package inventory. Package type distinguishes system apps from user apps.">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
-                            <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
-                            <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
-                            <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <TabControl x:Name="PackageTypeTabs"
+                                Grid.Row="2"
+                                AutomationProperties.Name="Installed app types"
+                                AutomationProperties.AutomationId="PackageTypeTabs"
+                                Focusable="True">
+                        <TabItem Header="User apps"
+                                 AutomationProperties.Name="User apps"
+                                 AutomationProperties.AutomationId="UserAppsTab"
+                                 Focusable="True"
+                                 IsTabStop="True">
+                            <DataGrid x:Name="UserPackagesGrid"
+                                      ItemsSource="{Binding UserPackagesView}"
+                                      IsReadOnly="True"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      SelectionMode="Single"
+                                      SelectionUnit="FullRow"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      AutomationProperties.Name="User-installed Android applications"
+                                      AutomationProperties.AutomationId="UserPackagesGrid"
+                                      AutomationProperties.HelpText="Read-only list of user-installed Android packages. Use the search field above to filter this list and the System apps tab.">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
+                                    <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
+                                    <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
+                                    <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+                        <TabItem Header="System apps"
+                                 AutomationProperties.Name="System apps"
+                                 AutomationProperties.AutomationId="SystemAppsTab"
+                                 Focusable="True"
+                                 IsTabStop="True">
+                            <DataGrid x:Name="SystemPackagesGrid"
+                                      ItemsSource="{Binding SystemPackagesView}"
+                                      IsReadOnly="True"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      SelectionMode="Single"
+                                      SelectionUnit="FullRow"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      AutomationProperties.Name="System-installed Android applications"
+                                      AutomationProperties.AutomationId="SystemPackagesGrid"
+                                      AutomationProperties.HelpText="Read-only list of Android system packages. Use the search field above to filter this list and the User apps tab.">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Package type" Binding="{Binding PackageType}" Width="*" />
+                                    <DataGridTextColumn Header="Package name" Binding="{Binding PackageName}" Width="2*" />
+                                    <DataGridTextColumn Header="APK path" Binding="{Binding ApkPath}" Width="3*" />
+                                    <DataGridTextColumn Header="Android UID" Binding="{Binding Uid}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+                    </TabControl>
                 </Grid>
             </TabItem>
             <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">

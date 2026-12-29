@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Automation.Peers;
+using System.Windows.Data;
 using DroidManager.App.Services;
 using DroidManager.Core;
 
@@ -14,15 +16,66 @@ public partial class MainWindow : Window
     private bool _isRefreshing;
     private bool _isCheckingForUpdates;
     private bool _isLoadingPackages;
+    private string _packageSearchText = string.Empty;
+
+    private readonly CollectionViewSource _userPackagesSource = new();
+    private readonly CollectionViewSource _systemPackagesSource = new();
 
     public ObservableCollection<AndroidDevice> Devices { get; } = new();
     public ObservableCollection<InstalledPackage> Packages { get; } = new();
+    public ICollectionView UserPackagesView => _userPackagesSource.View;
+    public ICollectionView SystemPackagesView => _systemPackagesSource.View;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _userPackagesSource.Source = Packages;
+        _userPackagesSource.Filter += (_, args) =>
+            args.Accepted = args.Item is InstalledPackage package
+                && !package.IsSystem
+                && InstalledPackageSearch.Matches(package, _packageSearchText);
+
+        _systemPackagesSource.Source = Packages;
+        _systemPackagesSource.Filter += (_, args) =>
+            args.Accepted = args.Item is InstalledPackage package
+                && package.IsSystem
+                && InstalledPackageSearch.Matches(package, _packageSearchText);
+
         DataContext = this;
         Loaded += async (_, _) => await RefreshDevicesAsync();
+    }
+
+    private void PackageSearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        _packageSearchText = PackageSearchBox.Text;
+        UserPackagesView.Refresh();
+        SystemPackagesView.Refresh();
+        UpdatePackageSearchSummary();
+    }
+
+    private void UpdatePackageSearchSummary()
+    {
+        if (Packages.Count == 0)
+        {
+            PackageSearchResultsText.Text = "Search filters both tabs by package name, APK path or Android UID.";
+            return;
+        }
+
+        var userTotal = Packages.Count(package => !package.IsSystem);
+        var systemTotal = Packages.Count - userTotal;
+        var userVisible = UserPackagesView.Cast<InstalledPackage>().Count();
+        var systemVisible = SystemPackagesView.Cast<InstalledPackage>().Count();
+
+        PackageSearchResultsText.Text = string.IsNullOrWhiteSpace(_packageSearchText)
+            ? $"Showing {userVisible} user apps and {systemVisible} system apps."
+            : $"Search results: {userVisible} of {userTotal} user apps and {systemVisible} of {systemTotal} system apps.";
+    }
+
+    private void ClearPackageInventory()
+    {
+        Packages.Clear();
+        UpdatePackageSearchSummary();
     }
 
     private async void RefreshDevicesButton_Click(object sender, RoutedEventArgs e)
@@ -66,16 +119,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_isRefreshing)
-        {
-            SetLiveText(PackagesStatusText, "Wait for the device scan to finish before loading installed apps.");
-            return;
-        }
-
         if (DevicesGrid.SelectedItem is not AndroidDevice device)
         {
             SetLiveText(PackagesStatusText, "No device selected. Open the Devices tab and select one authorised device first.");
             SetLiveText(FooterStatusText, "Installed apps were not loaded because no device is selected.");
+            return;
+        }
+
+        if (_isRefreshing)
+        {
+            SetLiveText(PackagesStatusText, "Wait for the device scan to finish before loading installed apps.");
             return;
         }
 
@@ -87,7 +140,8 @@ public partial class MainWindow : Window
         }
 
         _isLoadingPackages = true;
-        Packages.Clear();
+        ClearPackageInventory();
+        PackageSearchBox.Clear();
         SetLiveText(PackagesStatusText, $"Reading installed apps from {device.DisplayModel}…");
         SetLiveText(FooterStatusText, "Running read-only Android package queries for the selected device.");
 
@@ -124,6 +178,7 @@ public partial class MainWindow : Window
 
             var userCount = found.Count(package => !package.IsSystem);
             var systemCount = found.Length - userCount;
+            UpdatePackageSearchSummary();
             SetLiveText(PackagesStatusText,
                 $"Loaded {found.Length} packages: {userCount} user apps and {systemCount} system apps from {device.DisplayModel}.");
             SetLiveText(FooterStatusText,
@@ -131,7 +186,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
-            Packages.Clear();
+            ClearPackageInventory();
             SetLiveText(PackagesStatusText, $"Could not load installed apps: {ex.Message}");
             SetLiveText(FooterStatusText, "Package scan failed. No changes were made to the Android device.");
         }
@@ -239,7 +294,7 @@ public partial class MainWindow : Window
                 SetLiveText(ConnectionStatusText, result.StandardError);
                 SetLiveText(FooterStatusText, "Device scan did not complete. No changes were made to the phone.");
                 Devices.Clear();
-                Packages.Clear();
+                ClearPackageInventory();
                 return;
             }
 
@@ -250,7 +305,7 @@ public partial class MainWindow : Window
                 Devices.Add(device);
             }
 
-            Packages.Clear();
+            ClearPackageInventory();
             SetLiveText(PackagesStatusText,
                 "Device list refreshed. Select an authorised device, then load its installed apps.");
 

@@ -79,19 +79,29 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(loadAppsButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(loadAppsButton.Current.HelpText));
 
-        var packagesGrid = FindByName(window, "Installed Android applications");
-        Assert.Equal(ControlType.DataGrid, packagesGrid.Current.ControlType);
-        var packageHeaders = packagesGrid.FindAll(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
-            .Cast<AutomationElement>()
-            .Select(element => element.Current.Name)
-            .ToHashSet(StringComparer.Ordinal);
+        var searchBox = FindByName(window, "Search installed Android apps");
+        Assert.Equal(ControlType.Edit, searchBox.Current.ControlType);
+        Assert.True(searchBox.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(searchBox.Current.HelpText));
+        Assert.Equal("PackageSearchBox", searchBox.Current.AutomationId);
 
-        Assert.Contains("Package type", packageHeaders);
-        Assert.Contains("Package name", packageHeaders);
-        Assert.Contains("APK path", packageHeaders);
-        Assert.Contains("Android UID", packageHeaders);
+        var packageTabs = FindByName(window, "Installed app types");
+        Assert.Equal(ControlType.Tab, packageTabs.Current.ControlType);
+        var userAppsTab = FindByName(packageTabs, "User apps");
+        Assert.Equal(ControlType.TabItem, userAppsTab.Current.ControlType);
+        Assert.True(userAppsTab.Current.IsKeyboardFocusable);
+        var systemAppsTab = FindByName(packageTabs, "System apps");
+        Assert.Equal(ControlType.TabItem, systemAppsTab.Current.ControlType);
+        Assert.True(systemAppsTab.Current.IsKeyboardFocusable);
+
+        var userPackagesGrid = FindByName(window, "User-installed Android applications");
+        Assert.Equal(ControlType.DataGrid, userPackagesGrid.Current.ControlType);
+        AssertPackageGridHeaders(userPackagesGrid);
+
+        ((SelectionItemPattern)systemAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        var systemPackagesGrid = FindByName(window, "System-installed Android applications");
+        Assert.Equal(ControlType.DataGrid, systemPackagesGrid.Current.ControlType);
+        AssertPackageGridHeaders(systemPackagesGrid);
 
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Assert.True(
@@ -104,6 +114,23 @@ public sealed class MainWindowAccessibilityTests
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
+    }
+
+    private static void AssertPackageGridHeaders(AutomationElement packagesGrid)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
+
+        var packageHeaders = packagesGrid.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
+            .Cast<AutomationElement>()
+            .Select(element => element.Current.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("Package type", packageHeaders);
+        Assert.Contains("Package name", packageHeaders);
+        Assert.Contains("APK path", packageHeaders);
+        Assert.Contains("Android UID", packageHeaders);
     }
 
     private static bool WaitForText(AutomationElement root, string automationId, string text)
