@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private static void SetLiveText(System.Windows.Controls.TextBlock target, string value)
     {
         target.Text = value;
+        System.Windows.Automation.AutomationProperties.SetName(target, value);
         var peer = UIElementAutomationPeer.FromElement(target)
             ?? UIElementAutomationPeer.CreatePeerForElement(target);
         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
