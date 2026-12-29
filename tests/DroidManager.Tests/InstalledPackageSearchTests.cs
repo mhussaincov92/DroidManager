@@ -68,7 +68,7 @@ public sealed class PackageNameLabelFormatterTests
             "com.google.android.safetycore",
             "/data/app/example/base.apk",
             10371,
-            isSystem: true);
+            IsSystem: true);
 
         Assert.Equal("Safety Core", package.DisplayLabel);
         Assert.Equal("Package ID-derived", package.NameSourceDisplay);
@@ -83,7 +83,7 @@ public sealed class PackageNameLabelFormatterTests
             "com.example.reader",
             "/data/app/example/base.apk",
             10234,
-            isSystem: false,
+            IsSystem: false,
             AppLabel: "Reader");
 
         Assert.Equal("Reader", package.DisplayLabel);
