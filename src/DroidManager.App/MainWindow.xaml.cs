@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private bool _isRefreshing;
     private bool _isCheckingForUpdates;
     private bool _isLoadingPackages;
+    private bool _isLoadingPackageDetails;
+    private string? _packageInventorySerial;
     private string _packageSearchText = string.Empty;
 
     private readonly CollectionViewSource _userPackagesSource = new();
@@ -103,6 +105,53 @@ public partial class MainWindow : Window
         await LoadInstalledAppsAsync();
     }
 
+    private void PackageGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        var selected = GetSelectedPackage();
+        LoadSelectedPackageDetailsButton.IsEnabled =
+            selected is not null && _packageInventorySerial is not null && !_isLoadingPackageDetails;
+
+        if (selected is not null)
+        {
+            PackageDetailsStatusText.Text =
+                $"Selected {selected.DisplayLabel}. Choose Read details for selected app to inspect its version information.";
+        }
+    }
+
+    private async void LoadSelectedPackageDetailsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadSelectedPackageDetailsAsync();
+    }
+
+    private InstalledPackage? GetSelectedPackage()
+    {
+        return PackageTypeTabs.SelectedIndex == 0
+            ? UserPackagesGrid.SelectedItem as InstalledPackage
+            : SystemPackagesGrid.SelectedItem as InstalledPackage;
+    }
+
+    private void ReplacePackage(InstalledPackage original, InstalledPackage updated)
+    {
+        var index = Packages.IndexOf(original);
+        if (index < 0)
+        {
+            return;
+        }
+
+        Packages[index] = updated;
+        UserPackagesView.Refresh();
+        SystemPackagesView.Refresh();
+
+        if (updated.IsSystem)
+        {
+            SystemPackagesGrid.SelectedItem = updated;
+        }
+        else
+        {
+            UserPackagesGrid.SelectedItem = updated;
+        }
+    }
+
     private static void SetLiveText(System.Windows.Controls.TextBlock target, string value)
     {
         target.Text = value;
@@ -140,6 +189,9 @@ public partial class MainWindow : Window
         }
 
         _isLoadingPackages = true;
+        _packageInventorySerial = null;
+        LoadSelectedPackageDetailsButton.IsEnabled = false;
+        PackageDetailsStatusText.Text = "Load an app inventory and select an app to read version details.";
         ClearPackageInventory();
         PackageSearchBox.Clear();
         SetLiveText(PackagesStatusText, $"Reading installed apps from {device.DisplayModel}…");
@@ -176,6 +228,7 @@ public partial class MainWindow : Window
                 Packages.Add(package);
             }
 
+            _packageInventorySerial = device.Serial;
             var userCount = found.Count(package => !package.IsSystem);
             var systemCount = found.Length - userCount;
             UpdatePackageSearchSummary();
@@ -186,6 +239,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
+            _packageInventorySerial = null;
+            LoadSelectedPackageDetailsButton.IsEnabled = false;
             ClearPackageInventory();
             SetLiveText(PackagesStatusText, $"Could not load installed apps: {ex.Message}");
             SetLiveText(FooterStatusText, "Package scan failed. No changes were made to the Android device.");
@@ -193,6 +248,75 @@ public partial class MainWindow : Window
         finally
         {
             _isLoadingPackages = false;
+        }
+    }
+
+    private async Task LoadSelectedPackageDetailsAsync()
+    {
+        if (_isLoadingPackageDetails)
+        {
+            return;
+        }
+
+        var package = GetSelectedPackage();
+        if (package is null)
+        {
+            SetLiveText(PackageDetailsStatusText, "No app selected. Select a row in User apps or System apps first.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_packageInventorySerial))
+        {
+            SetLiveText(PackageDetailsStatusText, "The inventory device is no longer selected. Reload the app inventory before reading details.");
+            return;
+        }
+
+        _isLoadingPackageDetails = true;
+        LoadSelectedPackageDetailsButton.IsEnabled = false;
+        SetLiveText(PackageDetailsStatusText, $"Reading version details for {package.DisplayLabel} from the selected Android device…");
+
+        try
+        {
+            var result = await _adb.RunPackageDetailsAsync(_packageInventorySerial, package.PackageName);
+            if (!result.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(result.StandardError)
+                        ? "Android could not return details for this package."
+                        : result.StandardError);
+            }
+
+            var details = AdbPackageDetailsParser.Parse(result.StandardOutput);
+            var updated = package with
+            {
+                AppLabel = details.AppLabel ?? package.AppLabel,
+                VersionName = details.VersionName,
+                VersionCode = details.VersionCode ?? package.VersionCode
+            };
+            ReplacePackage(package, updated);
+
+            var labelMessage = details.AppLabel is null
+                ? "Android did not expose a plain-text app label in this package dump, so the package identifier is shown as the app name."
+                : $"App label: {details.AppLabel}.";
+            var versionName = string.IsNullOrWhiteSpace(details.VersionName)
+                ? "not reported by Android"
+                : details.VersionName;
+            var versionCode = updated.VersionCode?.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                ?? "not reported by Android";
+
+            SetLiveText(
+                PackageDetailsStatusText,
+                $"{labelMessage} Package: {updated.PackageName}. Version name: {versionName}. Version code: {versionCode}. Details were read only.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            SetLiveText(PackageDetailsStatusText, $"Could not read app details: {ex.Message}. No changes were made to the phone.");
+        }
+        finally
+        {
+            _isLoadingPackageDetails = false;
+            LoadSelectedPackageDetailsButton.IsEnabled =
+                GetSelectedPackage() is not null && _packageInventorySerial is not null;
         }
     }
 
@@ -306,6 +430,9 @@ public partial class MainWindow : Window
             }
 
             ClearPackageInventory();
+            _packageInventorySerial = null;
+            LoadSelectedPackageDetailsButton.IsEnabled = false;
+            PackageDetailsStatusText.Text = "Select an app after loading its inventory to read version details.";
             SetLiveText(PackagesStatusText,
                 "Device list refreshed. Select an authorised device, then load its installed apps.");
 
