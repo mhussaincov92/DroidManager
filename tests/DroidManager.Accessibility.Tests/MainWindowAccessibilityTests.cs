@@ -117,12 +117,14 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(packagesGrid.Current.HelpText));
         AssertPackageGridHeaders(packagesGrid);
 
-        SetRadioButton(systemAppsFilter);
-        Assert.True(WaitForToggle(systemAppsFilter, ToggleState.On),
-            "Selecting System apps must switch the single installed-app list.");
-        SetRadioButton(userAppsFilter);
-        Assert.True(WaitForToggle(userAppsFilter, ToggleState.On),
-            "Selecting User apps must switch the same installed-app list back.");
+        ActivateRadioButton(systemAppsFilter);
+        Assert.True(
+            WaitForText(window, "InstalledAppsStatus", "system apps"),
+            "Activating System apps must switch the single installed-app list and announce the category.");
+        ActivateRadioButton(userAppsFilter);
+        Assert.True(
+            WaitForText(window, "InstalledAppsStatus", "user apps"),
+            "Activating User apps must switch the same installed-app list back and announce the category.");
 
         packagesGrid.SetFocus();
         SendControlTab();
@@ -261,6 +263,7 @@ public sealed class MainWindowAccessibilityTests
     private const byte VkControl = 0x11;
     private const byte VkShift = 0x10;
     private const byte VkTab = 0x09;
+    private const byte VkSpace = 0x20;
     private const uint KeyUp = 0x0002;
 
     [DllImport("user32.dll")]
@@ -285,36 +288,11 @@ public sealed class MainWindowAccessibilityTests
         keybd_event(VkControl, 0, KeyUp, UIntPtr.Zero);
     }
 
-    private static void SetRadioButton(AutomationElement radioButton)
+    private static void ActivateRadioButton(AutomationElement radioButton)
     {
-        var toggle = (TogglePattern)radioButton.GetCurrentPattern(TogglePattern.Pattern);
-        if (toggle.Current.ToggleState != ToggleState.On)
-        {
-            toggle.Toggle();
-        }
-    }
-
-    private static bool WaitForToggle(AutomationElement element, ToggleState state)
-    {
-        var timeout = Stopwatch.StartNew();
-        while (timeout.Elapsed < TimeSpan.FromSeconds(5))
-        {
-            try
-            {
-                if (element.TryGetCurrentPattern(TogglePattern.Pattern, out var pattern)
-                    && ((TogglePattern)pattern).Current.ToggleState == state)
-                {
-                    return true;
-                }
-            }
-            catch (ElementNotAvailableException)
-            {
-            }
-
-            Thread.Sleep(100);
-        }
-
-        return false;
+        radioButton.SetFocus();
+        keybd_event(VkSpace, 0, 0, UIntPtr.Zero);
+        keybd_event(VkSpace, 0, KeyUp, UIntPtr.Zero);
     }
 
     private static bool WaitForSelection(AutomationElement element, bool selected)
