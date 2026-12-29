@@ -272,6 +272,16 @@
                                     AutomationProperties.AutomationId="ChangeSelectedPermissionButton"
                                     AutomationProperties.HelpText="Changes one selected permission only when Android reports an ordinary dangerous runtime permission, the app requested it, the target SDK qualifies, the Android user and state are known, and no restricted, fixed or unreviewed policy flags block it. Always asks for confirmation and reads the state back afterwards." />
                         </StackPanel>
+                        <Button x:Name="OpenSpecialAccessSettingsButton"
+                                Content="Open Android Settings for selected permission"
+                                Margin="0,8,0,0"
+                                HorizontalAlignment="Left"
+                                Click="OpenSpecialAccessSettingsButton_Click"
+                                Focusable="True"
+                                IsTabStop="True"
+                                AutomationProperties.Name="Open Android special-access Settings for the selected permission"
+                                AutomationProperties.AutomationId="OpenSpecialAccessSettingsButton"
+                                AutomationProperties.HelpText="Opens a recognised Android special-access Settings screen for the selected permission on the selected phone. You make any choice on the phone yourself. DroidManager does not grant, revoke or toggle the setting. Some Android versions show a general list where you must select the app." />
                     </StackPanel>
                     <TextBlock x:Name="PackagePermissionsStatusText"
                                Grid.Row="1"
@@ -301,6 +311,7 @@
                             <DataGridTextColumn Header="Protection type" Binding="{Binding ProtectionTypeDisplay}" Width="2.5*" />
                             <DataGridTextColumn Header="Protection level" Binding="{Binding ProtectionLevelDisplay}" Width="1.5*" />
                             <DataGridTextColumn Header="Permission group" Binding="{Binding PermissionGroupDisplay}" Width="2*" />
+                            <DataGridTextColumn Header="Special access route" Binding="{Binding SpecialAccessSettingsDisplay}" Width="2*" />
                             <DataGridTextColumn Header="Current grant state" Binding="{Binding GrantStateDisplay}" Width="1.5*" />
                             <DataGridTextColumn Header="Android user" Binding="{Binding AndroidUserDisplay}" Width="*" />
                             <DataGridTextColumn Header="Grant flags" Binding="{Binding FlagsDisplay}" Width="2*" />

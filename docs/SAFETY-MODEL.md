@@ -15,6 +15,9 @@ The default posture is read-only. It may invoke `adb devices -l` to discover dev
 - Accept only known routine state flags (`USER_SET`, `USER_SENSITIVE_WHEN_GRANTED`, `USER_SENSITIVE_WHEN_DENIED`). Any additional or unrecognised flag requires manual review and blocks the change.
 - Missing or unknown metadata means no change is offered. Treat the eligibility rule as conservative; do not try to bypass Android or OEM policy.
 - Keep special app access and AppOps separate from ordinary runtime permission grant state.
+- Open only explicit, allowlisted Android Settings intents for mapped special permissions. Unknown permissions receive no generic Settings fallback.
+- Pin Settings launch commands to the inventory device with ADB `-s <serial>`.
+- Opening Settings is navigation only. The user makes any access decision on the phone; report only that Settings launched, then ask the user to re-read the report.
 - For each eligible change, re-read state before confirmation, show the exact device/app/permission/user/action, default confirmation to No, execute one serial-pinned command, and re-read the Package Manager state. A verified grant bit is not proof the app's protected feature will work if AppOps or special access still blocks it.
 
 ## Requirements before APK/package-management actions are implemented
@@ -40,7 +43,8 @@ APK backup saves installer files, not app-private data. Restoring an APK does no
 
 - Resolve `adb.exe` from an explicit user setting, Android SDK environment variables or `PATH`.
 - Pass each command argument separately through `ProcessStartInfo.ArgumentList`; never concatenate untrusted values into a shell command.
-- Package queries must pin the selected device using ADB's `-s` argument; never rely on whichever device ADB happens to choose.
+- Package queries and Settings launches must pin the selected device using ADB's `-s` argument; never rely on whichever device ADB happens to choose.
+- For special access, use only an allowlisted Android intent. Pass a package URI only for routes whose Android API documents it.
 - Apply timeouts and cancellation.
 - Capture stdout and stderr separately.
 - Do not log private APK contents or unnecessary device identifiers.

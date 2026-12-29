@@ -18,7 +18,7 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - The two read-only package grids' accessible names, help text, roles and column headers.
 - A keyboard-focusable search field with a clear help text explaining that it filters both tabs by package name, APK path or UID.
 - A keyboard-reachable selected-app details button at all times; activating it without a selected row announces that an app must be selected, and successful or failed reads are reported through a polite status region.
-- A Permissions Explorer tab with keyboard-reachable read and change actions; invoking change without a selected permission announces how to proceed. Its labelled data grid exposes permission name, requested state, grant category, protection type and level, permission group, grant state, Android user, flags and change-readiness reason.
+- A Permissions Explorer tab with keyboard-reachable read, runtime-change and special-access Settings actions; invoking either action without an app announces how to proceed. Its labelled data grid exposes permission name, requested state, grant category, protection type and level, permission group, special-access Settings route, grant state, Android user, flags and change-readiness reason.
 - A clear status message when the user requests an inventory without selecting a device.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
@@ -31,7 +31,7 @@ As features are added, write UIA tests for the user-visible workflow:
 
 1. Device inventory: row/column semantics, selected device, offline/unauthorised states and refresh focus retention.
 2. Installed-app inventory: separate User apps and System apps tabs, shared accessible search/filter, app detail labels, version/installer information and refresh announcement.
-3. Permissions Explorer: distinguish requested from granted permissions, expose device-reported protection types, per-user runtime state and flags; test selection details, confirmation content, cancellation, progress and post-change read-back with a controlled Android test device.
+3. Permissions Explorer: distinguish requested from granted permissions, expose device-reported protection types and per-user runtime state; test the accessible special-access Settings button, allowlist-only routes, no-app/no-row announcements and the no-change launch message. Test grant/revoke confirmation and post-change read-back with a controlled Android test device.
 4. APK export: app selection, base/split file list, progress announcement, completion summary and actionable errors.
 5. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
 6. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.

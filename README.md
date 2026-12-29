@@ -34,7 +34,7 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; first release not yet published |
 | About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
 | Installed apps | Read-only package inventory for one selected authorised device, split into User apps and System apps with shared local search, version code and selected-app version details | Implemented |
-| Permissions | Read requested permissions, install-time and per-user runtime grant states, device-reported protection metadata, and narrowly eligible individual runtime grant/revoke with confirmation and read-back | Implemented |
+| Permissions | Read requested permissions, install-time and per-user runtime grant states, device-reported protection metadata, individually confirmed runtime grant/revoke, and user-operated special-access Settings routes | Implemented |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
 | Restore | Verify backups and reinstall one APK or a complete split set | Planned |
@@ -61,7 +61,9 @@ A permission row is eligible for a change only when Android reports all of the f
 
 For an eligible row, DroidManager re-reads the app and permission catalogue before showing an individual confirmation. The confirmation names the exact device, app, permission, Android user and requested action; Cancel is the default. It then runs one device-pinned `pm grant` or `pm revoke` command and reads the state back. The success message confirms Package Manager's reported grant bit only. AppOps or special app access may still prevent the protected feature from working, so this is not presented as a complete feature-access test. See Android's [AppOpsManager reference](https://developer.android.com/reference/android/app/AppOpsManager).
 
-No bulk permission changes, signature/privileged changes, special app-access toggles, root operations or bypasses are offered.
+A separate **Open Android Settings for selected permission** action is offered only for an explicit allowlist of known special accesses: overlay access, modify system settings, install unknown apps, usage access, notification-policy access, all-files access, exact-alarm access and battery-optimisation exemptions. It opens the relevant Android Settings page; it never toggles the access. For several routes Android shows a general list and the user must choose the app there. Android 11 and later ignore package-specific data for overlay-permission intents, so DroidManager explains that the app must be selected on the phone. Settings activities may be absent on some OEM builds; failures are reported without substituting a different permission action. See Android's [Settings intent reference](https://developer.android.com/reference/android/provider/Settings) and [Android 11 overlay-access change](https://developer.android.com/about/versions/11/privacy/permissions#system-alert-window). <Cite refs={["turn322066search0","turn322066search8","turn777061search3","turn777061search0"]}/>
+
+No bulk permission changes, signature/privileged grant/revoke actions, root operations or bypasses are offered.
 
 ## Updates and releases
 
@@ -78,7 +80,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, the Permissions Explorer tab, its read and change actions, keyboard reachability and no-selection messages, protection-level and permission-state grid headers, live-region announcement events, and About-screen information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, the Permissions Explorer tab, its read, runtime-change and special-access Settings actions, keyboard reachability and no-selection messages, protection-level and permission-state grid headers including the special-access route, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 

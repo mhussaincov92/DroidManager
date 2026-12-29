@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using DroidManager.Core;
 
 namespace DroidManager.App.Services;
 
@@ -87,6 +88,42 @@ internal sealed class AdbCli
              "--user", androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
              packageName, permissionName],
             cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunOpenSpecialAccessSettingsAsync(
+        string serial,
+        string packageName,
+        string permissionName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        if (string.IsNullOrWhiteSpace(packageName) || packageName.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("A valid Android package name is required.", nameof(packageName));
+        }
+
+        var route = AndroidSpecialAccessSettingsRouter.Resolve(permissionName);
+        if (route is null || !AndroidSpecialAccessSettingsRouter.IsAllowedAction(route.IntentAction))
+        {
+            throw new InvalidOperationException("DroidManager has no verified Settings route for this permission.");
+        }
+
+        var arguments = new List<string>
+        {
+            "-s", serial, "shell", "am", "start", "-a", route.IntentAction
+        };
+
+        if (route.IncludePackageUri)
+        {
+            arguments.Add("-d");
+            arguments.Add($"package:{packageName}");
+        }
+
+        return RunAsync(arguments, cancellationToken);
     }
 
     private Task<AdbCommandResult> RunPackageDumpAsync(

@@ -34,9 +34,10 @@ The test source lives in `tests/DroidManager.Accessibility.Tests`. CI runs it on
 1. Launch the app, identify the window and navigate the full interface using Tab, Shift+Tab, arrows and standard shortcuts.
 2. Detect a connected device and hear the updated status announcement.
 3. Review the device list with NVDA and identify serial/state/model without ambiguous columns.
-4. Open Permissions Explorer, select a permission row and hear its protection type, current state, Android user and change-readiness reason.
-5. Use a controlled test app/device to verify the permission confirmation reads the exact device, app, permission, user and effect; test Cancel, then verify an approved test change is re-read and accurately announced.
-6. Confirm the app explains that Package Manager grant state does not guarantee AppOps or special app access.
+4. Open Permissions Explorer, select a permission row and hear its protection type, current state, Android user, change-readiness reason and any mapped Settings route.
+5. For a mapped special permission, use the Settings action by keyboard and hear that it only opens Android Settings; make no change during the first test, return to DroidManager and reload the report.
+6. Use a controlled test app/device to verify the runtime-permission confirmation reads the exact device, app, permission, user and effect; test Cancel, then verify an approved test change is re-read and accurately announced.
+7. Confirm the app explains that Package Manager grant state does not guarantee AppOps or special app access.
 7. Complete APK export using keyboard only; hear progress, completion and errors.
 8. Browse a backup folder and inspect package/version/files using NVDA.
 9. Restore a single APK and a split APK set; hear the target device and exact app name before confirmation.

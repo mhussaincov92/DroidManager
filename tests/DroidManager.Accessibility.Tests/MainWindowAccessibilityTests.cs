@@ -153,10 +153,21 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Protection type", permissionHeaders);
         Assert.Contains("Protection level", permissionHeaders);
         Assert.Contains("Permission group", permissionHeaders);
+        Assert.Contains("Special access route", permissionHeaders);
         Assert.Contains("Current grant state", permissionHeaders);
         Assert.Contains("Android user", permissionHeaders);
         Assert.Contains("Grant flags", permissionHeaders);
         Assert.Contains("Change readiness", permissionHeaders);
+
+        var openSettingsButton = FindByName(window, "Open Android special-access Settings for the selected permission");
+        Assert.Equal(ControlType.Button, openSettingsButton.Current.ControlType);
+        Assert.True(openSettingsButton.Current.IsEnabled, "The Settings route action must remain keyboard reachable when no app is selected.");
+        Assert.True(openSettingsButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(openSettingsButton.Current.HelpText));
+        ((InvokePattern)openSettingsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "PackagePermissionsStatus", "No app selected"),
+            "The Settings route action must explain that an app must be selected first.");
 
         var changePermissionButton = FindByName(window, "Change the selected Android runtime permission");
         Assert.Equal(ControlType.Button, changePermissionButton.Current.ControlType);

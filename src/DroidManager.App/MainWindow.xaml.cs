@@ -154,6 +154,11 @@ public partial class MainWindow : Window
         await ChangeSelectedRuntimePermissionAsync();
     }
 
+    private async void OpenSpecialAccessSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await OpenSelectedSpecialAccessSettingsAsync();
+    }
+
     private void PackagePermissionsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
@@ -167,9 +172,12 @@ public partial class MainWindow : Window
         var description = string.IsNullOrWhiteSpace(permission.PermissionDescription)
             ? string.Empty
             : $" Description: {permission.PermissionDescription}.";
+        var settingsRoute = permission.SpecialAccessSettingsRoute is { } route
+            ? $" Settings route: {route.DisplayName}. {route.Guidance}"
+            : " No mapped special-access Settings route is available for this permission.";
         SetLiveText(
             PackagePermissionsStatusText,
-            $"{permission.PermissionName}. Protection: {permission.ProtectionLevelDisplay}. Group: {permission.PermissionGroupDisplay}. {permission.ChangeReadinessDisplay}.{label}{description} AppOps or special app access may still affect actual feature access.");
+            $"{permission.PermissionName}. Protection: {permission.ProtectionLevelDisplay}. Group: {permission.PermissionGroupDisplay}. {permission.ChangeReadinessDisplay}.{label}{description}{settingsRoute}");
     }
 
     private void ResetPermissionResultsForSelection(InstalledPackage? selected)
@@ -472,6 +480,97 @@ public partial class MainWindow : Window
         finally
         {
             _isLoadingPackagePermissions = false;
+        }
+    }
+
+    private async Task OpenSelectedSpecialAccessSettingsAsync()
+    {
+        if (_isLoadingPackagePermissions || _isChangingPackagePermission)
+        {
+            SetLiveText(PackagePermissionsStatusText, "Wait for the current permission operation to finish.");
+            return;
+        }
+
+        var package = GetSelectedPackage();
+        if (package is null)
+        {
+            SetLiveText(PackagePermissionsStatusText, "No app selected. Select an app in Installed apps first.");
+            return;
+        }
+
+        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
+        {
+            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission row in the Permissions Explorer table first.");
+            return;
+        }
+
+        if (!string.Equals(_permissionsPackageName, package.PackageName, StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(_packageInventorySerial))
+        {
+            SetLiveText(PackagePermissionsStatusText, "The permission report does not match the selected app. Read permissions again before opening Settings.");
+            return;
+        }
+
+        if (DevicesGrid.SelectedItem is not AndroidDevice device
+            || !device.IsAuthorised
+            || !string.Equals(device.Serial, _packageInventorySerial, StringComparison.Ordinal))
+        {
+            SetLiveText(PackagePermissionsStatusText, "The original authorised device is no longer selected. Select it again and reload the app inventory before opening Settings.");
+            return;
+        }
+
+        var route = permission.SpecialAccessSettingsRoute;
+        if (route is null)
+        {
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"No Settings route is mapped for {permission.PermissionName}. No command was sent and no permission was changed.");
+            return;
+        }
+
+        SetLiveText(
+            PackagePermissionsStatusText,
+            $"Opening {route.DisplayName} on {device.DisplayModel} for {package.DisplayLabel}…");
+
+        try
+        {
+            var result = await _adb.RunOpenSpecialAccessSettingsAsync(
+                device.Serial,
+                package.PackageName,
+                permission.PermissionName);
+
+            var commandOutput = $"{result.StandardOutput}\n{result.StandardError}";
+            var reportsLaunchError =
+                commandOutput.Contains("Error:", StringComparison.OrdinalIgnoreCase)
+                || commandOutput.Contains("Exception", StringComparison.OrdinalIgnoreCase)
+                || commandOutput.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
+                || commandOutput.Contains("unable to resolve", StringComparison.OrdinalIgnoreCase);
+
+            if (!result.Success || reportsLaunchError)
+            {
+                var detail = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? result.StandardOutput.Trim()
+                    : result.StandardError.Trim();
+                SetLiveText(
+                    PackagePermissionsStatusText,
+                    $"Android could not open {route.DisplayName}. {detail} No permission was changed. This Settings route may not exist on this Android version or device.");
+                SetLiveText(FooterStatusText, "Special-access Settings did not open. No permission was changed.");
+                return;
+            }
+
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"Opened {route.DisplayName} for {package.DisplayLabel} ({package.PackageName}). {route.Guidance} DroidManager only opened Settings; it did not change the permission. Return here and read permissions again after making any change on the phone.");
+            SetLiveText(
+                FooterStatusText,
+                $"Opened Android special-access Settings for {package.PackageName} on {device.Serial}. No permission was changed by DroidManager.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"Could not open Android special-access Settings: {ex.Message}. No permission was changed.");
+            SetLiveText(FooterStatusText, "Special-access Settings did not open. No permission was changed.");
         }
     }
 

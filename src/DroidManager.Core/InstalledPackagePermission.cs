@@ -89,6 +89,12 @@ public sealed record InstalledPackagePermission(
     public string PermissionGroupDisplay =>
         string.IsNullOrWhiteSpace(PermissionGroup) ? "Ungrouped / not reported" : PermissionGroup;
 
+    public AndroidSpecialAccessSettingsRoute? SpecialAccessSettingsRoute =>
+        AndroidSpecialAccessSettingsRouter.Resolve(PermissionName);
+
+    public string SpecialAccessSettingsDisplay =>
+        SpecialAccessSettingsRoute?.DisplayName ?? "No mapped Settings route";
+
     public bool CanChangeRuntimePermission =>
         GetChangeBlockReason() is null;
 
