@@ -22,7 +22,27 @@ internal sealed class AdbCli
 
         var packageFilter = includeSystemPackages ? "-s" : "-3";
         return RunAsync(
-            ["-s", serial, "shell", "pm", "list", "packages", packageFilter, "-f", "-U"],
+            ["-s", serial, "shell", "pm", "list", "packages", packageFilter, "-f", "-U", "--show-versioncode", "-i"],
+            cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunPackageDetailsAsync(
+        string serial,
+        string packageName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        if (string.IsNullOrWhiteSpace(packageName) || packageName.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("A valid Android package name is required.", nameof(packageName));
+        }
+
+        return RunAsync(
+            ["-s", serial, "shell", "dumpsys", "package", packageName],
             cancellationToken);
     }
 
