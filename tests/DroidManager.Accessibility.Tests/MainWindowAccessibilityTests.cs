@@ -218,6 +218,8 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("APK filename", apkHeaders);
         Assert.Contains("Android source path", apkHeaders);
 
+        ((SelectionItemPattern)permissionsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
         var changePermissionButton = FindByName(window, "Change the selected Android runtime permission");
         Assert.Equal(ControlType.Button, changePermissionButton.Current.ControlType);
         Assert.True(changePermissionButton.Current.IsEnabled, "The permission-change action must remain keyboard reachable when no permission row is selected.");
