@@ -40,6 +40,7 @@ public sealed class MainWindowAccessibilityTests
         {
             "Devices",
             "Installed apps",
+            "Permissions Explorer",
             "APK backup, planned",
             "Restore, planned",
             "Debloat, planned",
@@ -121,6 +122,37 @@ public sealed class MainWindowAccessibilityTests
         var systemPackagesGrid = FindByName(window, "System-installed Android applications");
         Assert.Equal(ControlType.DataGrid, systemPackagesGrid.Current.ControlType);
         AssertPackageGridHeaders(systemPackagesGrid);
+
+        var permissionsTab = FindByName(sections, "Permissions Explorer");
+        Assert.Equal(ControlType.TabItem, permissionsTab.Current.ControlType);
+        Assert.True(permissionsTab.Current.IsKeyboardFocusable);
+        ((SelectionItemPattern)permissionsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+
+        var loadPermissionsButton = FindByName(window, "Read permissions for the selected Android app");
+        Assert.Equal(ControlType.Button, loadPermissionsButton.Current.ControlType);
+        Assert.True(loadPermissionsButton.Current.IsEnabled, "The permissions action must remain reachable when no app is selected.");
+        Assert.True(loadPermissionsButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(loadPermissionsButton.Current.HelpText));
+        ((InvokePattern)loadPermissionsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "PackagePermissionsStatus", "No app selected"),
+            "The permissions action must explain how to select an app when none is selected.");
+
+        var permissionsGrid = FindByName(window, "Permissions for the selected Android app");
+        Assert.Equal(ControlType.DataGrid, permissionsGrid.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(permissionsGrid.Current.HelpText));
+        var permissionHeaders = permissionsGrid.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
+            .Cast<AutomationElement>()
+            .Select(element => element.Current.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("Permission name", permissionHeaders);
+        Assert.Contains("Requested", permissionHeaders);
+        Assert.Contains("Grant category", permissionHeaders);
+        Assert.Contains("Current grant state", permissionHeaders);
+        Assert.Contains("Android user", permissionHeaders);
+        Assert.Contains("Grant flags", permissionHeaders);
 
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Assert.True(

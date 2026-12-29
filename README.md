@@ -4,7 +4,7 @@
 
 DroidManager connects to Android phones over ADB. Its priorities are app inventory, complete APK backup (including split APKs), reliable reinstall/restore, and cautious package management.
 
-> **Status: early development.** The current application supports read-only device discovery and a basic installed-app inventory, plus a manual GitHub Releases update check and About screen. APK backup, restore and package changes are not implemented. No stable GitHub Release has been published yet.
+> **Status: early development.** The current application supports read-only device discovery, installed-app inventory and a read-only Permissions Explorer, plus a manual GitHub Releases update check and About screen. APK backup, restore and permission changes are not implemented. No stable GitHub Release has been published yet.
 
 ## Principles
 
@@ -34,6 +34,7 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 | Updates | Manually check the latest stable GitHub Release and open the matching x64/ARM64 package | Implemented; first release not yet published |
 | About | Show app version, developer, copyright year, architecture and project licence status | Implemented |
 | Installed apps | Read-only package inventory for one selected authorised device, split into User apps and System apps with shared local search, version code and selected-app version details | Implemented |
+| Permissions | Read requested permissions, install-time grant records and per-user runtime grant states and flags for the selected app | Implemented: read-only |
 | APK backup | Export base APK and every installed split into a readable app folder | Planned |
 | Backup manifest | Record package/version/device details and SHA-256 hashes | Planned |
 | Restore | Verify backups and reinstall one APK or a complete split set | Planned |
@@ -47,6 +48,14 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 Open **Devices** and select one authorised device row. Open **Installed apps** and choose **Load installed apps for selected device**. DroidManager runs read-only Package Manager queries, pins both commands to the selected serial with ADB's `-s` option, and displays package type, package name, APK path and Android UID.
 
 The inventory is split into **User apps** and **System apps** tabs. The **Search installed Android apps** field filters both tabs by package name, APK path or Android UID. Searching is local against the loaded inventory; it does not send more commands to the phone. Version codes appear in each list. Select an app and choose **Read details for selected app** to fetch its version name and any plain-text app label Android exposes. Many labels are stored as APK resources; those are not resolved yet, so DroidManager transparently shows the package identifier instead of inventing a friendly name. All metadata queries are read-only and pinned to the inventory's selected device.
+
+## Permissions Explorer
+
+Load an app inventory for one authorised device, select an app in **Installed apps**, then open **Permissions Explorer** and choose **Read permissions for selected app**. DroidManager uses `adb -s <serial> shell dumpsys package <package>`, so the query is pinned to the device that supplied the inventory.
+
+The report keeps three sources separate: permissions requested by the app, install-time grant records, and runtime grant records. Runtime entries include the Android user ID and any flags reported by Package Manager. A requested permission is not automatically treated as granted. A requested permission with no matching grant record is shown as **No grant entry reported**, not as denied. The report's grant category is not a protection-level classification; normal, dangerous, signature, privileged and restricted permission policy still needs a separate analysis before permission changes can be offered.
+
+The screen is read-only. It does not grant, revoke or otherwise change permissions. A later change feature will be limited to permissions Android actually allows to be changed, with one-at-a-time confirmation and a fresh read-back after every action. Special app access will be handled separately through the relevant Android Settings screen, not treated as a normal runtime-permission toggle.
 
 ## Updates and releases
 
@@ -63,7 +72,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, the no-device-selected message, live-region announcement events, and About-screen information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, the read-only Permissions Explorer tab, its keyboard-reachable action, the permission grid headers, the no-app-selected and no-device-selected messages, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 

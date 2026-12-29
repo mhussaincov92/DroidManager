@@ -27,6 +27,16 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Separate User apps and System apps tabs with shared local search by package name, APK path or UID.
 - [ ] Export inventory as JSON or accessible CSV.
 
+## P1.5 — Permissions Explorer
+
+- [x] Read selected-package permission information using a device-pinned `dumpsys package` query.
+- [x] Show requested permissions separately from install-time and runtime grant records.
+- [x] Show runtime grant state per Android user and expose reported grant flags.
+- [x] Accessible read-only Permissions Explorer with a live status message and labelled permission table.
+- [ ] Resolve Android protection levels and restricted/privileged policy before offering any permission change.
+- [ ] Add one-at-a-time grant/revoke for eligible runtime permissions only, with explicit confirmation and post-action verification.
+- [ ] Route special app access to the appropriate Android Settings screen instead of treating it as a runtime toggle.
+
 ## P2 — APK backup library
 
 - [ ] Export an app's base APK and every installed split APK.

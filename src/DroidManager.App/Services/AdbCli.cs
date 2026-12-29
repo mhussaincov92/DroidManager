@@ -29,7 +29,19 @@ internal sealed class AdbCli
     public Task<AdbCommandResult> RunPackageDetailsAsync(
         string serial,
         string packageName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RunPackageDumpAsync(serial, packageName, cancellationToken);
+
+    public Task<AdbCommandResult> RunPackagePermissionsAsync(
+        string serial,
+        string packageName,
+        CancellationToken cancellationToken = default) =>
+        RunPackageDumpAsync(serial, packageName, cancellationToken);
+
+    private Task<AdbCommandResult> RunPackageDumpAsync(
+        string serial,
+        string packageName,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(serial))
         {

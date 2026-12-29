@@ -17,7 +17,9 @@ public partial class MainWindow : Window
     private bool _isCheckingForUpdates;
     private bool _isLoadingPackages;
     private bool _isLoadingPackageDetails;
+    private bool _isLoadingPackagePermissions;
     private string? _packageInventorySerial;
+    private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
 
     private readonly CollectionViewSource _userPackagesSource = new();
@@ -25,6 +27,7 @@ public partial class MainWindow : Window
 
     public ObservableCollection<AndroidDevice> Devices { get; } = new();
     public ObservableCollection<InstalledPackage> Packages { get; } = new();
+    public ObservableCollection<InstalledPackagePermission> PackagePermissions { get; } = new();
     public ICollectionView UserPackagesView => _userPackagesSource.View;
     public ICollectionView SystemPackagesView => _systemPackagesSource.View;
 
@@ -77,7 +80,10 @@ public partial class MainWindow : Window
     private void ClearPackageInventory()
     {
         Packages.Clear();
+        PackagePermissions.Clear();
+        _permissionsPackageName = null;
         UpdatePackageSearchSummary();
+        SetLiveText(PackagePermissionsStatusText, "No permission results are loaded. Load an app inventory and select an app first.");
     }
 
     private async void RefreshDevicesButton_Click(object sender, RoutedEventArgs e)
@@ -116,6 +122,7 @@ public partial class MainWindow : Window
         PackageDetailsStatusText.Text = selected is null
             ? "Select an app in the active User apps or System apps tab to read its version details."
             : $"Selected {selected.DisplayLabel}. Choose Read details for selected app to inspect its version information.";
+        ResetPermissionResultsForSelection(selected);
     }
 
     private void PackageGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -127,11 +134,34 @@ public partial class MainWindow : Window
             PackageDetailsStatusText.Text =
                 $"Selected {selected.DisplayLabel}. Choose Read details for selected app to inspect its version information.";
         }
+
+        ResetPermissionResultsForSelection(selected);
     }
 
     private async void LoadSelectedPackageDetailsButton_Click(object sender, RoutedEventArgs e)
     {
         await LoadSelectedPackageDetailsAsync();
+    }
+
+    private async void LoadPackagePermissionsButton_Click(object sender, RoutedEventArgs e)
+    {
+        await LoadSelectedPackagePermissionsAsync();
+    }
+
+    private void ResetPermissionResultsForSelection(InstalledPackage? selected)
+    {
+        if (string.Equals(_permissionsPackageName, selected?.PackageName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        PackagePermissions.Clear();
+        _permissionsPackageName = null;
+        SetLiveText(
+            PackagePermissionsStatusText,
+            selected is null
+                ? "No app selected. Open Installed apps, select an app row, then return to Permissions Explorer."
+                : $"Selected {selected.DisplayLabel}. Choose Read permissions for selected app to inspect its Android permissions.");
     }
 
     private InstalledPackage? GetSelectedPackage()
@@ -323,6 +353,88 @@ public partial class MainWindow : Window
         finally
         {
             _isLoadingPackageDetails = false;
+        }
+    }
+
+    private async Task LoadSelectedPackagePermissionsAsync()
+    {
+        if (_isLoadingPackagePermissions)
+        {
+            return;
+        }
+
+        var package = GetSelectedPackage();
+        if (package is null)
+        {
+            PackagePermissions.Clear();
+            _permissionsPackageName = null;
+            SetLiveText(PackagePermissionsStatusText, "No app selected. Open Installed apps, select an app row, then return to Permissions Explorer.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_packageInventorySerial))
+        {
+            PackagePermissions.Clear();
+            _permissionsPackageName = null;
+            SetLiveText(PackagePermissionsStatusText, "No app inventory is loaded. Select an authorised device and load its installed apps first.");
+            return;
+        }
+
+        _isLoadingPackagePermissions = true;
+        PackagePermissions.Clear();
+        _permissionsPackageName = null;
+        SetLiveText(PackagePermissionsStatusText, $"Reading requested and granted permissions for {package.DisplayLabel} from device {_packageInventorySerial}…");
+
+        try
+        {
+            var result = await _adb.RunPackagePermissionsAsync(_packageInventorySerial, package.PackageName);
+            if (!result.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(result.StandardError)
+                        ? "Android could not return permission information for this package."
+                        : result.StandardError);
+            }
+
+            if (result.StandardOutput.Contains("Unable to find package", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Android could not find the selected package on the inventory device.");
+            }
+
+            var found = AdbPackagePermissionsParser.Parse(result.StandardOutput);
+            foreach (var permission in found)
+            {
+                PackagePermissions.Add(permission);
+            }
+
+            _permissionsPackageName = package.PackageName;
+
+            if (found.Count == 0)
+            {
+                SetLiveText(PackagePermissionsStatusText,
+                    $"Android did not expose requested or grant records for {package.DisplayLabel} ({package.PackageName}). No permission state was inferred.");
+            }
+            else
+            {
+                var granted = found.Count(permission => permission.IsGranted == true);
+                var notGranted = found.Count(permission => permission.IsGranted == false);
+                var noGrantRecord = found.Count(permission => permission.IsGranted is null);
+                SetLiveText(PackagePermissionsStatusText,
+                    $"Read {found.Count} permission entries for {package.DisplayLabel} ({package.PackageName}) from device {_packageInventorySerial}. Granted: {granted}. Not granted: {notGranted}. No grant entry reported: {noGrantRecord}. Runtime entries are shown per Android user. Requested does not mean granted. This screen is read-only.");
+            }
+
+            SetLiveText(FooterStatusText, $"Permission inspection for {package.PackageName} completed. No permissions were changed on {_packageInventorySerial}.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            PackagePermissions.Clear();
+            _permissionsPackageName = null;
+            SetLiveText(PackagePermissionsStatusText, $"Could not read permissions: {ex.Message}. No permissions were changed.");
+            SetLiveText(FooterStatusText, "Permission inspection failed. No changes were made to the Android device.");
+        }
+        finally
+        {
+            _isLoadingPackagePermissions = false;
         }
     }
 

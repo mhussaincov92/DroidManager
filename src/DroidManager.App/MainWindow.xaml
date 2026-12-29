@@ -232,6 +232,66 @@
                     </TabControl>
                 </Grid>
             </TabItem>
+            <TabItem Header="Permissions Explorer"
+                     AutomationProperties.Name="Permissions Explorer"
+                     AutomationProperties.AutomationId="PermissionsExplorerTab"
+                     Focusable="True"
+                     IsTabStop="True">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="Select an app in Installed apps first, then read its permissions here."
+                                   FontSize="15"
+                                   Margin="0,0,0,8"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="Requested does not mean granted. Install-time grants and runtime grants are shown separately. Runtime permissions can differ by Android user. A missing grant entry is not treated as denied."
+                                   Margin="0,0,0,8"
+                                   TextWrapping="Wrap" />
+                        <Button x:Name="LoadPackagePermissionsButton"
+                                Content="Read permissions for selected app"
+                                HorizontalAlignment="Left"
+                                Click="LoadPackagePermissionsButton_Click"
+                                Focusable="True"
+                                IsTabStop="True"
+                                AutomationProperties.Name="Read permissions for the selected Android app"
+                                AutomationProperties.AutomationId="LoadPackagePermissionsButton"
+                                AutomationProperties.HelpText="Reads requested permissions, install-time grant records and per-user runtime permission states for the selected app. This action is read-only and does not change permissions." />
+                    </StackPanel>
+                    <TextBlock x:Name="PackagePermissionsStatusText"
+                               Grid.Row="1"
+                               Text="Select an app in Installed apps, then choose Read permissions for selected app. This screen is read-only."
+                               Margin="0,0,0,8"
+                               TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="PackagePermissionsStatus" />
+                    <DataGrid x:Name="PackagePermissionsGrid"
+                              Grid.Row="2"
+                              ItemsSource="{Binding PackagePermissions}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              SelectionMode="Single"
+                              SelectionUnit="FullRow"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              AutomationProperties.Name="Permissions for the selected Android app"
+                              AutomationProperties.AutomationId="PackagePermissionsGrid"
+                              AutomationProperties.HelpText="Read-only permission report. Requested permissions are not necessarily granted. Install-time and runtime states are separate; runtime states include the Android user and reported flags. No grant entry does not mean denied.">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Permission name" Binding="{Binding PermissionName}" Width="3*" />
+                            <DataGridTextColumn Header="Requested" Binding="{Binding RequestedDisplay}" Width="*" />
+                            <DataGridTextColumn Header="Grant category" Binding="{Binding GrantCategory}" Width="*" />
+                            <DataGridTextColumn Header="Current grant state" Binding="{Binding GrantStateDisplay}" Width="1.5*" />
+                            <DataGridTextColumn Header="Android user" Binding="{Binding AndroidUserDisplay}" Width="*" />
+                            <DataGridTextColumn Header="Grant flags" Binding="{Binding FlagsDisplay}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
             <TabItem Header="APK backup" AutomationProperties.Name="APK backup, planned" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
                 <TextBlock Text="Planned: export base APKs and every installed split into readable app folders." Margin="16" TextWrapping="Wrap" />
             </TabItem>

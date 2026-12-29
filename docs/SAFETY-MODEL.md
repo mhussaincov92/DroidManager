@@ -2,7 +2,17 @@
 
 ## Default posture
 
-The application is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use `adb -s <serial> shell pm list packages` to read package inventory. It does not install, uninstall, disable, enable, push, pull or change packages.
+The application is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use `adb -s <serial> shell pm list packages` to read package inventory and `adb -s <serial> shell dumpsys package <package>` to inspect app details and permission state. It does not install, uninstall, disable, enable, push, pull, grant, revoke or otherwise change anything on the phone.
+
+## Permission inspection
+
+- Keep manifest-requested permissions separate from install-time grants and runtime grants.
+- Show runtime permission state per Android user, including Package Manager flags where reported.
+- Do not infer that a requested permission is granted.
+- Do not infer that a missing grant record means denied; report that Android did not provide a grant entry.
+- Do not present grant categories as Android protection levels. Resolve normal, dangerous, signature, privileged and restricted policy separately before offering a change.
+- Keep special app access separate from ordinary runtime permissions.
+- The initial Permissions Explorer is read-only. Permission changes require a separately implemented eligibility check, one-permission-at-a-time confirmation, exact-device targeting and a fresh read-back to verify the resulting state.
 
 ## Requirements before package changes are implemented
 
