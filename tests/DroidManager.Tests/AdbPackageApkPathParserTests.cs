@@ -118,6 +118,16 @@ public sealed class AdbPackageApkPathParserTests
         Assert.Throws<FormatException>(() => AdbPackageApkPathParser.Parse(output));
     }
 
+
+    [Theory]
+    [InlineData("package:/data/app/example/bad:name.apk")]
+    [InlineData("package:/data/app/example/CON.apk")]
+    [InlineData("package:/data/app/example/trailing-dot.apk.")]
+    public void Parse_RejectsFilenamesUnsafeOnWindows(string output)
+    {
+        Assert.Throws<FormatException>(() => AdbPackageApkPathParser.Parse(output));
+    }
+
     [Fact]
     public void Parse_RejectsNullOutput()
     {

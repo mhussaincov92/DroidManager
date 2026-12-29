@@ -71,6 +71,40 @@ internal sealed class AdbCli
         return RunAsync(["-s", serial, "shell", "pm", "path", packageName], cancellationToken);
     }
 
+    public Task<AdbCommandResult> RunPullApkAsync(
+        string serial,
+        InstalledApkPath apk,
+        string destinationPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        ArgumentNullException.ThrowIfNull(apk);
+        if (!IsSafeRemoteApk(apk))
+        {
+            throw new ArgumentException("The APK source path or filename is not safe to copy.", nameof(apk));
+        }
+
+        if (string.IsNullOrWhiteSpace(destinationPath))
+        {
+            throw new ArgumentException("Choose a local destination for the APK file.", nameof(destinationPath));
+        }
+
+        var fullDestination = Path.GetFullPath(destinationPath);
+        if (!Path.GetFileName(fullDestination).Equals(apk.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The local APK destination filename must match the discovered APK filename.", nameof(destinationPath));
+        }
+
+        return RunAsync(
+            ["-s", serial, "pull", apk.SourcePath, fullDestination],
+            cancellationToken,
+            TimeSpan.FromMinutes(10));
+    }
+
     public Task<AdbCommandResult> RunRuntimePermissionChangeAsync(
         string serial,
         string packageName,
@@ -166,7 +200,8 @@ internal sealed class AdbCli
 
     private async Task<AdbCommandResult> RunAsync(
         IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeSpan? timeoutOverride = null)
     {
         var executable = FindAdbExecutable();
         if (executable is null)
@@ -203,7 +238,8 @@ internal sealed class AdbCli
             var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(CommandTimeout);
+            var commandTimeout = timeoutOverride ?? CommandTimeout;
+            timeout.CancelAfter(commandTimeout);
 
             try
             {
@@ -212,7 +248,11 @@ internal sealed class AdbCli
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 TryStop(process);
-                return new AdbCommandResult(false, string.Empty, "ADB did not respond within 20 seconds.", null);
+                return new AdbCommandResult(
+                    false,
+                    string.Empty,
+                    $"ADB did not respond within {commandTimeout.TotalMinutes:0.#} minute(s).",
+                    null);
             }
 
             var stdout = await stdoutTask.ConfigureAwait(false);
@@ -229,6 +269,37 @@ internal sealed class AdbCli
             TryStop(process);
             return new AdbCommandResult(false, string.Empty, $"Could not run ADB: {ex.Message}", null);
         }
+    }
+
+    private static bool IsSafeRemoteApk(InstalledApkPath apk)
+    {
+        if (string.IsNullOrWhiteSpace(apk.FileName)
+            || string.IsNullOrWhiteSpace(apk.SourcePath)
+            || apk.SourcePath[0] != '/'
+            || !apk.SourcePath.EndsWith('/' + apk.FileName, StringComparison.Ordinal)
+            || !apk.FileName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)
+            || apk.FileName is "." or ".."
+            || apk.FileName.EndsWith(" ", StringComparison.Ordinal)
+            || apk.FileName.EndsWith(".", StringComparison.Ordinal)
+            || apk.FileName.Any(character => char.IsControl(character)
+                || char.IsWhiteSpace(character)
+                || character is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*')
+            || apk.SourcePath.Any(character => char.IsControl(character)
+                || char.IsWhiteSpace(character)
+                || character == '\\')
+            || apk.SourcePath.Split('/').Skip(1).Any(segment =>
+                segment.Length == 0 || segment == "." || segment == ".."))
+        {
+            return false;
+        }
+
+        var stem = apk.FileName.Split('.')[0];
+        return !new[]
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        }.Contains(stem, StringComparer.OrdinalIgnoreCase);
     }
 
     private static bool IsSafePackageName(string? packageName)
