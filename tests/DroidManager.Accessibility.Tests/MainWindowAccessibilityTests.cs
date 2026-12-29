@@ -154,6 +154,7 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Android user", permissionHeaders);
         Assert.Contains("Grant flags", permissionHeaders);
 
+        ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Assert.True(
             WaitForText(window, "InstalledAppsStatus", "No device selected"),
