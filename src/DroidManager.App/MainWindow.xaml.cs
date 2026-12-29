@@ -105,6 +105,21 @@ public partial class MainWindow : Window
         await LoadInstalledAppsAsync();
     }
 
+    private void PackageTypeTabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, PackageTypeTabs))
+        {
+            return;
+        }
+
+        var selected = GetSelectedPackage();
+        LoadSelectedPackageDetailsButton.IsEnabled =
+            selected is not null && _packageInventorySerial is not null && !_isLoadingPackageDetails;
+        PackageDetailsStatusText.Text = selected is null
+            ? "Select an app in the active User apps or System apps tab to read its version details."
+            : $"Selected {selected.DisplayLabel}. Choose Read details for selected app to inspect its version information.";
+    }
+
     private void PackageGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         var selected = GetSelectedPackage();
@@ -419,6 +434,9 @@ public partial class MainWindow : Window
                 SetLiveText(FooterStatusText, "Device scan did not complete. No changes were made to the phone.");
                 Devices.Clear();
                 ClearPackageInventory();
+                _packageInventorySerial = null;
+                LoadSelectedPackageDetailsButton.IsEnabled = false;
+                PackageDetailsStatusText.Text = "Device refresh failed. Reload the app inventory before reading details.";
                 return;
             }
 
