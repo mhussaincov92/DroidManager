@@ -82,7 +82,11 @@ public sealed class MainWindowAccessibilityTests
         var loadDetailsButton = FindByName(window, "Read details for the selected Android app");
         Assert.Equal(ControlType.Button, loadDetailsButton.Current.ControlType);
         Assert.True(loadDetailsButton.Current.IsKeyboardFocusable);
-        Assert.False(loadDetailsButton.Current.IsEnabled, "App details must stay unavailable until an inventory row is selected.");
+        Assert.True(loadDetailsButton.Current.IsEnabled, "Keep the details action keyboard reachable; it explains when no app is selected.");
+        ((InvokePattern)loadDetailsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "PackageDetailsStatus", "No app selected"),
+            "The details action must explain that an app row needs to be selected.");
         Assert.False(string.IsNullOrWhiteSpace(loadDetailsButton.Current.HelpText));
 
         var packageDetailsStatus = FindByAutomationId(window, "PackageDetailsStatus");
