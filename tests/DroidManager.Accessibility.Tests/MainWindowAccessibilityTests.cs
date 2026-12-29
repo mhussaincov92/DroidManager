@@ -94,9 +94,8 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Android UID", packageHeaders);
 
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-        var packageStatus = FindByAutomationId(window, "InstalledAppsStatus");
         Assert.True(
-            WaitForText(packageStatus, "No device selected"),
+            WaitForText(window, "InstalledAppsStatus", "No device selected"),
             "The app inventory must explain that a device must be selected before querying packages.");
 
         var connectionStatus = FindByAutomationId(window, "DeviceConnectionStatus");
@@ -107,21 +106,29 @@ public sealed class MainWindowAccessibilityTests
         AssertAboutWindowIsAccessible(aboutButton);
     }
 
-    private static bool WaitForText(AutomationElement element, string text)
+    private static bool WaitForText(AutomationElement root, string automationId, string text)
     {
         var timeout = Stopwatch.StartNew();
 
         while (timeout.Elapsed < TimeSpan.FromSeconds(5))
         {
-            if (element.Current.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+            var element = root.FindFirst(
+                TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.AutomationIdProperty, automationId));
+
+            if (element is not null)
             {
-                return true;
+                var accessibleText = element.Current.Name;
+                if (accessibleText.Contains(text, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
 
             Thread.Sleep(100);
         }
 
-        return element.Current.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
+        return false;
     }
 
     private static void AssertAboutWindowIsAccessible(AutomationElement aboutButton)
