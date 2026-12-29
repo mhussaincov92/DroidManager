@@ -94,14 +94,14 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Android UID", packageHeaders);
 
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-        var packageStatus = FindByName(window, "Installed apps status");
+        var packageStatus = FindByAutomationId(window, "InstalledAppsStatus");
         Assert.True(
             WaitForText(packageStatus, "No device selected"),
             "The app inventory must explain that a device must be selected before querying packages.");
 
-        var connectionStatus = FindByName(window, "Device connection status");
-        var applicationStatus = FindByName(window, "Application status");
-        Assert.Equal("Application status", applicationStatus.Current.Name);
+        var connectionStatus = FindByAutomationId(window, "DeviceConnectionStatus");
+        var applicationStatus = FindByAutomationId(window, "ApplicationStatus");
+        Assert.StartsWith("Application status:", applicationStatus.Current.Name);
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
@@ -113,7 +113,7 @@ public sealed class MainWindowAccessibilityTests
 
         while (timeout.Elapsed < TimeSpan.FromSeconds(5))
         {
-            if (element.Current.HelpText.Contains(text, StringComparison.OrdinalIgnoreCase))
+            if (element.Current.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -121,7 +121,7 @@ public sealed class MainWindowAccessibilityTests
             Thread.Sleep(100);
         }
 
-        return element.Current.HelpText.Contains(text, StringComparison.OrdinalIgnoreCase);
+        return element.Current.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertAboutWindowIsAccessible(AutomationElement aboutButton)
@@ -170,6 +170,16 @@ public sealed class MainWindowAccessibilityTests
                 liveStatus,
                 handler);
         }
+    }
+
+    private static AutomationElement FindByAutomationId(AutomationElement root, string automationId)
+    {
+        var element = root.FindFirst(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, automationId));
+
+        return element ?? throw new Xunit.Sdk.XunitException(
+            $"The UI Automation tree did not contain an element with AutomationId '{automationId}'.");
     }
 
     private static AutomationElement FindByName(AutomationElement root, string name)
