@@ -16,8 +16,9 @@ public sealed record InstalledPackage(
     public string PackageType => IsSystem ? "System app" : "User app";
 
     /// <summary>
-    /// Uses a plain-text Android app label when available; otherwise shows the
-    /// package identifier instead of guessing a friendly name.
+    /// Prefer Android's plain-text application label. If Android only supplies
+    /// a resource ID, use a curated known package name or a clearly marked
+    /// readable fallback from the package ID.
     /// </summary>
     public string DisplayLabel =>
         string.IsNullOrWhiteSpace(AppLabel)
@@ -25,22 +26,25 @@ public sealed record InstalledPackage(
             : AppLabel.Trim();
 
     public string NameSourceDisplay =>
-        string.IsNullOrWhiteSpace(AppLabel) ? "Package ID-derived" : "Android app label";
+        !string.IsNullOrWhiteSpace(AppLabel)
+            ? "Android app label"
+            : PackageNameLabelFormatter.IsKnownPackage(PackageName)
+                ? "Known package name"
+                : "Package ID-derived";
 
-    public string AccessibleSummary
-    {
-        get
-        {
-            var version = VersionCode?.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                ?? "not reported";
-            return $"{DisplayLabel}. {PackageType}. {NameSourceDisplay}. Package ID {PackageName}. Version code {version}.";
-        }
-    }
+    /// <summary>
+    /// Short, useful name for UI Automation and screen-reader row announcements.
+    /// </summary>
+    public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. Package ID {PackageName}.";
 
     public string AccessibleHelpText =>
-        string.IsNullOrWhiteSpace(AppLabel)
-            ? $"Android did not return a plain-text app label. '{DisplayLabel}' is a readable name derived from the final part of the package ID. Exact package ID: {PackageName}."
-            : $"Android app label: {AppLabel}. Exact package ID: {PackageName}.";
+        !string.IsNullOrWhiteSpace(AppLabel)
+            ? $"Android app label: {AppLabel}. Exact package ID: {PackageName}."
+            : NameSourceDisplay == "Known package name"
+                ? $"Friendly name mapped from the known Android package identifier. Exact package ID: {PackageName}."
+                : $"Android did not provide a plain-text label. '{DisplayLabel}' is a readable name derived from the package ID. Exact package ID: {PackageName}.";
+
+    public override string ToString() => AccessibleSummary;
 }
 
 /// <summary>
