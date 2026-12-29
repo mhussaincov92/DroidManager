@@ -23,8 +23,9 @@ public sealed class AdbPackagesParserTests
     [Fact]
     public void Parse_PreservesEqualsSignsInsideAndroid16ObfuscatedApkPaths()
     {
-        const string output =
-            "package:/data/app/~~yczXti5rpMZbNy2lz0K7Dg==/com.google.android.safetycore-PEsI3byZqhVT30nmfEbpAg==/base.apk=com.google.android.safetycore uid:10371 versionCode:32090 installer=com.android.vending\\n";
+        const string output = """
+            package:/data/app/~~yczXti5rpMZbNy2lz0K7Dg==/com.google.android.safetycore-PEsI3byZqhVT30nmfEbpAg==/base.apk=com.google.android.safetycore uid:10371 versionCode:32090 installer=com.android.vending
+            """;
 
         var package = Assert.Single(AdbPackagesParser.Parse(output, isSystem: true));
 
