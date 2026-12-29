@@ -38,6 +38,57 @@ internal sealed class AdbCli
         CancellationToken cancellationToken = default) =>
         RunPackageDumpAsync(serial, packageName, cancellationToken);
 
+    public Task<AdbCommandResult> RunPermissionCatalogAsync(
+        string serial,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        return RunAsync(
+            ["-s", serial, "shell", "pm", "list", "permissions", "-g", "-f"],
+            cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunRuntimePermissionChangeAsync(
+        string serial,
+        string packageName,
+        string permissionName,
+        int androidUserId,
+        bool grant,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        if (string.IsNullOrWhiteSpace(packageName) || packageName.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("A valid Android package name is required.", nameof(packageName));
+        }
+
+        if (string.IsNullOrWhiteSpace(permissionName)
+            || !permissionName.Contains('.', StringComparison.Ordinal)
+            || permissionName.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("A valid Android permission name is required.", nameof(permissionName));
+        }
+
+        if (androidUserId < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(androidUserId), "Android user ID cannot be negative.");
+        }
+
+        return RunAsync(
+            ["-s", serial, "shell", "pm", grant ? "grant" : "revoke",
+             "--user", androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+             packageName, permissionName],
+            cancellationToken);
+    }
+
     private Task<AdbCommandResult> RunPackageDumpAsync(
         string serial,
         string packageName,

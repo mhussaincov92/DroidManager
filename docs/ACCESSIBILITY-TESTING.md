@@ -18,7 +18,7 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - The two read-only package grids' accessible names, help text, roles and column headers.
 - A keyboard-focusable search field with a clear help text explaining that it filters both tabs by package name, APK path or UID.
 - A keyboard-reachable selected-app details button at all times; activating it without a selected row announces that an app must be selected, and successful or failed reads are reported through a polite status region.
-- A read-only Permissions Explorer tab with a keyboard-reachable action, a clear no-app-selected announcement, a labelled data grid and headers for permission name, requested state, grant category, grant state, Android user and flags.
+- A Permissions Explorer tab with keyboard-reachable read and change actions; invoking change without a selected permission announces how to proceed. Its labelled data grid exposes permission name, requested state, grant category, protection type and level, permission group, grant state, Android user, flags and change-readiness reason.
 - A clear status message when the user requests an inventory without selecting a device.
 - A UI Automation `LiveRegionChanged` event after the refresh button is invoked.
 - The About window's accessible name, developer, copyright, version and close control.
@@ -31,12 +31,12 @@ As features are added, write UIA tests for the user-visible workflow:
 
 1. Device inventory: row/column semantics, selected device, offline/unauthorised states and refresh focus retention.
 2. Installed-app inventory: separate User apps and System apps tabs, shared accessible search/filter, app detail labels, version/installer information and refresh announcement.
-3. Permissions Explorer: distinguish requested from granted permissions, expose per-user runtime state and reported flags, and announce no-selection/errors/results without moving keyboard focus.
+3. Permissions Explorer: distinguish requested from granted permissions, expose device-reported protection types, per-user runtime state and flags; test selection details, confirmation content, cancellation, progress and post-change read-back with a controlled Android test device.
 4. APK export: app selection, base/split file list, progress announcement, completion summary and actionable errors.
-4. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
-5. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.
-6. Debloat: expose provider source/disagreement, mark protected packages, explain exact action and undo path, and make Cancel the safe default.
-7. History: read action, target, timestamp and result in a properly labelled table.
+5. Backup library: browse by device/app, read package/version details, open a folder and navigate entirely by keyboard.
+6. Restore: identify target phone and app, list all split APKs, announce preflight results, confirmation, progress and final result.
+7. Debloat: expose provider source/disagreement, mark protected packages, explain exact action and undo path, and make Cancel the safe default.
+8. History: read action, target, timestamp and result in a properly labelled table.
 
 Do not assert only that controls exist. Assert the semantic information NVDA depends on: names, roles, descriptions, states, relationships, header context, focus, and event announcements.
 

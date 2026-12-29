@@ -150,9 +150,23 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("Permission name", permissionHeaders);
         Assert.Contains("Requested", permissionHeaders);
         Assert.Contains("Grant category", permissionHeaders);
+        Assert.Contains("Protection type", permissionHeaders);
+        Assert.Contains("Protection level", permissionHeaders);
+        Assert.Contains("Permission group", permissionHeaders);
         Assert.Contains("Current grant state", permissionHeaders);
         Assert.Contains("Android user", permissionHeaders);
         Assert.Contains("Grant flags", permissionHeaders);
+        Assert.Contains("Change readiness", permissionHeaders);
+
+        var changePermissionButton = FindByName(window, "Change the selected Android runtime permission");
+        Assert.Equal(ControlType.Button, changePermissionButton.Current.ControlType);
+        Assert.True(changePermissionButton.Current.IsEnabled, "The permission-change action must remain keyboard reachable when no permission row is selected.");
+        Assert.True(changePermissionButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(changePermissionButton.Current.HelpText));
+        ((InvokePattern)changePermissionButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "PackagePermissionsStatus", "No permission selected"),
+            "The permission-change action must explain that a permission row needs to be selected.");
 
         ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         ((InvokePattern)loadAppsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();

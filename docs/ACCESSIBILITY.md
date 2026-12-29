@@ -34,10 +34,13 @@ The test source lives in `tests/DroidManager.Accessibility.Tests`. CI runs it on
 1. Launch the app, identify the window and navigate the full interface using Tab, Shift+Tab, arrows and standard shortcuts.
 2. Detect a connected device and hear the updated status announcement.
 3. Review the device list with NVDA and identify serial/state/model without ambiguous columns.
-4. Complete APK export using keyboard only; hear progress, completion and errors.
-5. Browse a backup folder and inspect package/version/files using NVDA.
-6. Restore a single APK and a split APK set; hear the target device and exact app name before confirmation.
-7. Cancel every confirmation safely.
-8. Check at 200% Windows text scaling and high contrast.
+4. Open Permissions Explorer, select a permission row and hear its protection type, current state, Android user and change-readiness reason.
+5. Use a controlled test app/device to verify the permission confirmation reads the exact device, app, permission, user and effect; test Cancel, then verify an approved test change is re-read and accurately announced.
+6. Confirm the app explains that Package Manager grant state does not guarantee AppOps or special app access.
+7. Complete APK export using keyboard only; hear progress, completion and errors.
+8. Browse a backup folder and inspect package/version/files using NVDA.
+9. Restore a single APK and a split APK set; hear the target device and exact app name before confirmation.
+10. Cancel every confirmation safely.
+11. Check at 200% Windows text scaling and high contrast.
 
-The current preview only implements device discovery. APK backup, restore and package management checks become mandatory as those features are implemented.
+The preview now includes installed-app inventory and a guarded runtime-permission workflow. The physical-device permission confirmation and read-back pass above remains outstanding; APK backup, restore and package-management checks remain mandatory when those features are implemented.

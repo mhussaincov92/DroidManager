@@ -29,4 +29,5 @@ public sealed record InstalledPackage(
 public sealed record InstalledPackageDetails(
     string? AppLabel,
     string? VersionName,
-    long? VersionCode);
+    long? VersionCode,
+    int? TargetSdkVersion = null);

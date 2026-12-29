@@ -109,6 +109,7 @@ public static class AdbPackageDetailsParser
 
         string? versionName = null;
         long? versionCode = null;
+        int? targetSdkVersion = null;
         string? appLabel = null;
 
         using var reader = new StringReader(output);
@@ -125,7 +126,19 @@ public static class AdbPackageDetailsParser
                     versionCode = parsed;
                 }
             }
-            else if (value.StartsWith("versionName=", StringComparison.Ordinal))
+
+            var targetSdkIndex = value.IndexOf("targetSdk=", StringComparison.Ordinal);
+            if (targetSdkIndex >= 0)
+            {
+                var targetSdkToken = value[(targetSdkIndex + "targetSdk=".Length)..]
+                    .Split(' ', 2)[0];
+                if (int.TryParse(targetSdkToken, out var parsedTargetSdk))
+                {
+                    targetSdkVersion = parsedTargetSdk;
+                }
+            }
+
+            if (value.StartsWith("versionName=", StringComparison.Ordinal))
             {
                 versionName = value["versionName=".Length..].Trim();
                 if (versionName.Length == 0 || versionName.Equals("null", StringComparison.OrdinalIgnoreCase))
@@ -150,6 +163,6 @@ public static class AdbPackageDetailsParser
             }
         }
 
-        return new InstalledPackageDetails(appLabel, versionName, versionCode);
+        return new InstalledPackageDetails(appLabel, versionName, versionCode, targetSdkVersion);
     }
 }

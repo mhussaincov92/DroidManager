@@ -32,10 +32,12 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Read selected-package permission information using a device-pinned `dumpsys package` query.
 - [x] Show requested permissions separately from install-time and runtime grant records.
 - [x] Show runtime grant state per Android user and expose reported grant flags.
-- [x] Accessible read-only Permissions Explorer with a live status message and labelled permission table.
-- [ ] Resolve Android protection levels and restricted/privileged policy before offering any permission change.
-- [ ] Add one-at-a-time grant/revoke for eligible runtime permissions only, with explicit confirmation and post-action verification.
+- [x] Accessible Permissions Explorer with a live status message, protection-type explanations and labelled permission table.
+- [x] Read the permission catalogue and expose protection levels, groups, labels and descriptions from the selected device.
+- [x] Enforce conservative eligibility: app-requested, exact dangerous protection level, target SDK 23+, known Android user and grant state, not restricted, no fixed-policy flags, and only recognised routine state flags.
+- [x] Offer one-at-a-time runtime grant/revoke with explicit confirmation, exact-device targeting, preflight refresh and post-action Package Manager read-back.
 - [ ] Route special app access to the appropriate Android Settings screen instead of treating it as a runtime toggle.
+- [ ] Validate grant/revoke behaviour against physical Android devices and OEM-specific permission policy.
 
 ## P2 — APK backup library
 

@@ -16,11 +16,15 @@ public static class AdbPackagePermissionsParser
 
     private sealed record PermissionGrant(bool? IsGranted, IReadOnlyList<string> Flags);
 
-    public static IReadOnlyList<InstalledPackagePermission> Parse(string output)
+    public static IReadOnlyList<InstalledPackagePermission> Parse(
+        string output,
+        IReadOnlyDictionary<string, AndroidPermissionDefinition>? definitions = null,
+        int? targetSdkVersion = null)
     {
         ArgumentNullException.ThrowIfNull(output);
 
         var requested = new HashSet<string>(StringComparer.Ordinal);
+        var restricted = new HashSet<string>(StringComparer.Ordinal);
         var installStates = new Dictionary<string, PermissionGrant>(StringComparer.Ordinal);
         var runtimeStates = new Dictionary<(string PermissionName, int? UserId), PermissionGrant>();
 
@@ -79,6 +83,11 @@ public static class AdbPackagePermissionsParser
             if (section == PermissionSection.Requested)
             {
                 requested.Add(permissionName);
+                if (value.Contains("restricted=true", StringComparison.OrdinalIgnoreCase))
+                {
+                    restricted.Add(permissionName);
+                }
+
                 continue;
             }
 
@@ -97,12 +106,15 @@ public static class AdbPackagePermissionsParser
 
         foreach (var permissionName in requested.OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
         {
+            var definition = GetDefinition(definitions, permissionName);
+            var isRestricted = restricted.Contains(permissionName);
             var hasGrantEntry = false;
 
             if (installStates.TryGetValue(permissionName, out var installGrant))
             {
-                result.Add(new InstalledPackagePermission(
-                    permissionName, "Install-time", true, installGrant.IsGranted, null, installGrant.Flags));
+                result.Add(CreateEntry(
+                    permissionName, "Install-time", true, installGrant, null,
+                    definition, isRestricted, targetSdkVersion));
                 hasGrantEntry = true;
             }
 
@@ -110,29 +122,43 @@ public static class AdbPackagePermissionsParser
                          .Where(entry => entry.Key.PermissionName == permissionName)
                          .OrderBy(entry => entry.Key.UserId))
             {
-                result.Add(new InstalledPackagePermission(
-                    permissionName, "Runtime", true, runtime.Value.IsGranted, runtime.Key.UserId, runtime.Value.Flags));
+                result.Add(CreateEntry(
+                    permissionName, "Runtime", true, runtime.Value, runtime.Key.UserId,
+                    definition, isRestricted, targetSdkVersion));
                 hasGrantEntry = true;
             }
 
             if (!hasGrantEntry)
             {
                 result.Add(new InstalledPackagePermission(
-                    permissionName, "Requested only", true, null, null, Array.Empty<string>()));
+                    permissionName,
+                    "Requested only",
+                    true,
+                    null,
+                    null,
+                    Array.Empty<string>(),
+                    definition?.ProtectionLevel,
+                    definition?.PermissionGroup,
+                    definition?.DefiningPackage,
+                    definition?.Label,
+                    definition?.Description,
+                    isRestricted,
+                    targetSdkVersion));
             }
         }
 
         foreach (var install in installStates.Where(entry => !requested.Contains(entry.Key)))
         {
-            result.Add(new InstalledPackagePermission(
-                install.Key, "Install-time", false, install.Value.IsGranted, null, install.Value.Flags));
+            result.Add(CreateEntry(
+                install.Key, "Install-time", false, install.Value, null,
+                GetDefinition(definitions, install.Key), false, targetSdkVersion));
         }
 
         foreach (var runtime in runtimeStates.Where(entry => !requested.Contains(entry.Key.PermissionName)))
         {
-            result.Add(new InstalledPackagePermission(
-                runtime.Key.PermissionName, "Runtime", false, runtime.Value.IsGranted,
-                runtime.Key.UserId, runtime.Value.Flags));
+            result.Add(CreateEntry(
+                runtime.Key.PermissionName, "Runtime", false, runtime.Value, runtime.Key.UserId,
+                GetDefinition(definitions, runtime.Key.PermissionName), false, targetSdkVersion));
         }
 
         return result
@@ -141,6 +167,37 @@ public static class AdbPackagePermissionsParser
             .ThenBy(permission => permission.AndroidUserId ?? -1)
             .ToArray();
     }
+
+    private static InstalledPackagePermission CreateEntry(
+        string permissionName,
+        string grantCategory,
+        bool isRequested,
+        PermissionGrant grant,
+        int? userId,
+        AndroidPermissionDefinition? definition,
+        bool isRestricted,
+        int? targetSdkVersion) =>
+        new(
+            permissionName,
+            grantCategory,
+            isRequested,
+            grant.IsGranted,
+            userId,
+            grant.Flags,
+            definition?.ProtectionLevel,
+            definition?.PermissionGroup,
+            definition?.DefiningPackage,
+            definition?.Label,
+            definition?.Description,
+            isRestricted,
+            targetSdkVersion);
+
+    private static AndroidPermissionDefinition? GetDefinition(
+        IReadOnlyDictionary<string, AndroidPermissionDefinition>? definitions,
+        string permissionName) =>
+        definitions is not null && definitions.TryGetValue(permissionName, out var definition)
+            ? definition
+            : null;
 
     private static string? GetPermissionName(string value)
     {

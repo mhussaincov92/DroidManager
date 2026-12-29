@@ -99,6 +99,7 @@ public sealed class AdbPackageDetailsParserTests
         Assert.Equal("Reader App", details.AppLabel);
         Assert.Equal("4.2.0", details.VersionName);
         Assert.Equal(420, details.VersionCode);
+        Assert.Equal(35, details.TargetSdkVersion);
     }
 
     [Fact]
@@ -126,6 +127,7 @@ public sealed class AdbPackageDetailsParserTests
         Assert.Null(details.AppLabel);
         Assert.Null(details.VersionName);
         Assert.Null(details.VersionCode);
+        Assert.Null(details.TargetSdkVersion);
     }
 
     [Fact]

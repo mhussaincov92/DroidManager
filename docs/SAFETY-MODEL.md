@@ -2,7 +2,7 @@
 
 ## Default posture
 
-The application is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use `adb -s <serial> shell pm list packages` to read package inventory and `adb -s <serial> shell dumpsys package <package>` to inspect app details and permission state. It does not install, uninstall, disable, enable, push, pull, grant, revoke or otherwise change anything on the phone.
+The default posture is read-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use serial-pinned ADB commands to read package inventory, package details, permission state and the device's permission catalogue. The only current device-changing operation is a single permission grant or revoke that passes the conservative eligibility checks below and is separately confirmed by the user. APK installation, package removal, package disabling, root and bypass operations are not implemented.
 
 ## Permission inspection
 
@@ -10,11 +10,16 @@ The application is read-only. It may invoke `adb devices -l` to discover devices
 - Show runtime permission state per Android user, including Package Manager flags where reported.
 - Do not infer that a requested permission is granted.
 - Do not infer that a missing grant record means denied; report that Android did not provide a grant entry.
-- Do not present grant categories as Android protection levels. Resolve normal, dangerous, signature, privileged and restricted policy separately before offering a change.
-- Keep special app access separate from ordinary runtime permissions.
-- The initial Permissions Explorer is read-only. Permission changes require a separately implemented eligibility check, one-permission-at-a-time confirmation, exact-device targeting and a fresh read-back to verify the resulting state.
+- Read the Android permission catalogue on the same selected device; show base protection type and retain additional protection modifiers such as `privileged` and `appop`.
+- Offer changes only when the permission is requested by the selected app, has the exact protection level `dangerous`, has a known per-user grant state and Android user ID, is not marked restricted, the app target SDK is at least 23, and no `SYSTEM_FIXED`, `POLICY_FIXED` or `USER_FIXED` flag applies.
+- Accept only known routine state flags (`USER_SET`, `USER_SENSITIVE_WHEN_GRANTED`, `USER_SENSITIVE_WHEN_DENIED`). Any additional or unrecognised flag requires manual review and blocks the change.
+- Missing or unknown metadata means no change is offered. Treat the eligibility rule as conservative; do not try to bypass Android or OEM policy.
+- Keep special app access and AppOps separate from ordinary runtime permission grant state.
+- For each eligible change, re-read state before confirmation, show the exact device/app/permission/user/action, default confirmation to No, execute one serial-pinned command, and re-read the Package Manager state. A verified grant bit is not proof the app's protected feature will work if AppOps or special access still blocks it.
 
-## Requirements before package changes are implemented
+## Requirements before APK/package-management actions are implemented
+
+The following requirements apply to future APK restore, disable, uninstall and other package-management actions. The current runtime permission workflow does not yet have a durable local audit history.
 
 - Explicitly select the target device whenever more than one device is connected.
 - Display the device model and serial suffix before a consequential action.

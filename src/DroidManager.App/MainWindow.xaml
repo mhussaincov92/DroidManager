@@ -248,22 +248,34 @@
                                    FontSize="15"
                                    Margin="0,0,0,8"
                                    TextWrapping="Wrap" />
-                        <TextBlock Text="Requested does not mean granted. Install-time grants and runtime grants are shown separately. Runtime permissions can differ by Android user. A missing grant entry is not treated as denied."
+                        <TextBlock Text="Requested does not mean granted. Install-time and per-user runtime states are shown separately. Protection types come from this phone. Only eligible dangerous runtime permissions can be changed, one at a time, after confirmation. Unknown policy flags block changes."
                                    Margin="0,0,0,8"
                                    TextWrapping="Wrap" />
-                        <Button x:Name="LoadPackagePermissionsButton"
-                                Content="Read permissions for selected app"
-                                HorizontalAlignment="Left"
-                                Click="LoadPackagePermissionsButton_Click"
-                                Focusable="True"
-                                IsTabStop="True"
-                                AutomationProperties.Name="Read permissions for the selected Android app"
-                                AutomationProperties.AutomationId="LoadPackagePermissionsButton"
-                                AutomationProperties.HelpText="Reads requested permissions, install-time grant records and per-user runtime permission states for the selected app. This action is read-only and does not change permissions." />
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="LoadPackagePermissionsButton"
+                                    Content="Read permissions for selected app"
+                                    HorizontalAlignment="Left"
+                                    Click="LoadPackagePermissionsButton_Click"
+                                    Focusable="True"
+                                    IsTabStop="True"
+                                    AutomationProperties.Name="Read permissions for the selected Android app"
+                                    AutomationProperties.AutomationId="LoadPackagePermissionsButton"
+                                    AutomationProperties.HelpText="Reads requested permissions, install-time grant records, per-user runtime states, and protection levels from the selected device. Does not change permissions." />
+                            <Button x:Name="ChangeSelectedPermissionButton"
+                                    Content="Change selected runtime permission"
+                                    Margin="8,0,0,0"
+                                    HorizontalAlignment="Left"
+                                    Click="ChangeSelectedPermissionButton_Click"
+                                    Focusable="True"
+                                    IsTabStop="True"
+                                    AutomationProperties.Name="Change the selected Android runtime permission"
+                                    AutomationProperties.AutomationId="ChangeSelectedPermissionButton"
+                                    AutomationProperties.HelpText="Changes one selected permission only when Android reports an ordinary dangerous runtime permission, the app requested it, the target SDK qualifies, the Android user and state are known, and no restricted, fixed or unreviewed policy flags block it. Always asks for confirmation and reads the state back afterwards." />
+                        </StackPanel>
                     </StackPanel>
                     <TextBlock x:Name="PackagePermissionsStatusText"
                                Grid.Row="1"
-                               Text="Select an app in Installed apps, then choose Read permissions for selected app. This screen is read-only."
+                               Text="Select an app in Installed apps, then read its permission report. Any eligible permission change requires its own confirmation."
                                Margin="0,0,0,8"
                                TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite"
@@ -280,14 +292,19 @@
                               GridLinesVisibility="Horizontal"
                               AutomationProperties.Name="Permissions for the selected Android app"
                               AutomationProperties.AutomationId="PackagePermissionsGrid"
-                              AutomationProperties.HelpText="Read-only permission report. Requested permissions are not necessarily granted. Install-time and runtime states are separate; runtime states include the Android user and reported flags. No grant entry does not mean denied.">
+                              SelectionChanged="PackagePermissionsGrid_SelectionChanged"
+                              AutomationProperties.HelpText="Permission report for the selected app. Requested permissions are not necessarily granted. Shows install-time and per-user runtime states, Android protection levels, permission groups, and whether a one-at-a-time change passes the conservative eligibility checks. AppOps or special access may still restrict an operation.">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Permission name" Binding="{Binding PermissionName}" Width="3*" />
                             <DataGridTextColumn Header="Requested" Binding="{Binding RequestedDisplay}" Width="*" />
                             <DataGridTextColumn Header="Grant category" Binding="{Binding GrantCategory}" Width="*" />
+                            <DataGridTextColumn Header="Protection type" Binding="{Binding ProtectionTypeDisplay}" Width="2.5*" />
+                            <DataGridTextColumn Header="Protection level" Binding="{Binding ProtectionLevelDisplay}" Width="1.5*" />
+                            <DataGridTextColumn Header="Permission group" Binding="{Binding PermissionGroupDisplay}" Width="2*" />
                             <DataGridTextColumn Header="Current grant state" Binding="{Binding GrantStateDisplay}" Width="1.5*" />
                             <DataGridTextColumn Header="Android user" Binding="{Binding AndroidUserDisplay}" Width="*" />
                             <DataGridTextColumn Header="Grant flags" Binding="{Binding FlagsDisplay}" Width="2*" />
+                            <DataGridTextColumn Header="Change readiness" Binding="{Binding ChangeReadinessDisplay}" Width="2*" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
@@ -308,7 +325,7 @@
 
         <TextBlock Grid.Row="3"
                    x:Name="FooterStatusText"
-                   Text="Preview build — read-only device discovery. No phone changes are performed."
+                   Text="Preview build — device discovery and inspection are read-only. Eligible permission changes require individual confirmation."
                    Margin="0,12,0,0"
                    TextWrapping="Wrap"
                    AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"

@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private bool _isLoadingPackages;
     private bool _isLoadingPackageDetails;
     private bool _isLoadingPackagePermissions;
+    private bool _isChangingPackagePermission;
     private string? _packageInventorySerial;
     private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
@@ -146,6 +147,29 @@ public partial class MainWindow : Window
     private async void LoadPackagePermissionsButton_Click(object sender, RoutedEventArgs e)
     {
         await LoadSelectedPackagePermissionsAsync();
+    }
+
+    private async void ChangeSelectedPermissionButton_Click(object sender, RoutedEventArgs e)
+    {
+        await ChangeSelectedRuntimePermissionAsync();
+    }
+
+    private void PackagePermissionsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
+        {
+            return;
+        }
+
+        var label = string.IsNullOrWhiteSpace(permission.PermissionLabel)
+            ? string.Empty
+            : $" Android label: {permission.PermissionLabel}.";
+        var description = string.IsNullOrWhiteSpace(permission.PermissionDescription)
+            ? string.Empty
+            : $" Description: {permission.PermissionDescription}.";
+        SetLiveText(
+            PackagePermissionsStatusText,
+            $"{permission.PermissionName}. Protection: {permission.ProtectionLevelDisplay}. Group: {permission.PermissionGroupDisplay}. {permission.ChangeReadinessDisplay}.{label}{description} AppOps or special app access may still affect actual feature access.");
     }
 
     private void ResetPermissionResultsForSelection(InstalledPackage? selected)
@@ -358,7 +382,7 @@ public partial class MainWindow : Window
 
     private async Task LoadSelectedPackagePermissionsAsync()
     {
-        if (_isLoadingPackagePermissions)
+        if (_isLoadingPackagePermissions || _isChangingPackagePermission)
         {
             return;
         }
@@ -382,8 +406,9 @@ public partial class MainWindow : Window
 
         _isLoadingPackagePermissions = true;
         PackagePermissions.Clear();
+        PackagePermissionsGrid.SelectedItem = null;
         _permissionsPackageName = null;
-        SetLiveText(PackagePermissionsStatusText, $"Reading requested and granted permissions for {package.DisplayLabel} from device {_packageInventorySerial}…");
+        SetLiveText(PackagePermissionsStatusText, $"Reading permission state and protection metadata for {package.DisplayLabel} from device {_packageInventorySerial}…");
 
         try
         {
@@ -401,7 +426,17 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Android could not find the selected package on the inventory device.");
             }
 
-            var found = AdbPackagePermissionsParser.Parse(result.StandardOutput);
+            var details = AdbPackageDetailsParser.Parse(result.StandardOutput);
+            var catalogueResult = await _adb.RunPermissionCatalogAsync(_packageInventorySerial);
+            var definitions = catalogueResult.Success
+                ? AndroidPermissionCatalogParser.Parse(catalogueResult.StandardOutput)
+                : new Dictionary<string, AndroidPermissionDefinition>(StringComparer.Ordinal);
+
+            var found = AdbPackagePermissionsParser.Parse(
+                result.StandardOutput,
+                definitions,
+                details.TargetSdkVersion);
+
             foreach (var permission in found)
             {
                 PackagePermissions.Add(permission);
@@ -409,21 +444,23 @@ public partial class MainWindow : Window
 
             _permissionsPackageName = package.PackageName;
 
-            if (found.Count == 0)
-            {
-                SetLiveText(PackagePermissionsStatusText,
-                    $"Android did not expose requested or grant records for {package.DisplayLabel} ({package.PackageName}). No permission state was inferred.");
-            }
-            else
-            {
-                var granted = found.Count(permission => permission.IsGranted == true);
-                var notGranted = found.Count(permission => permission.IsGranted == false);
-                var noGrantRecord = found.Count(permission => permission.IsGranted is null);
-                SetLiveText(PackagePermissionsStatusText,
-                    $"Read {found.Count} permission entries for {package.DisplayLabel} ({package.PackageName}) from device {_packageInventorySerial}. Granted: {granted}. Not granted: {notGranted}. No grant entry reported: {noGrantRecord}. Runtime entries are shown per Android user. Requested does not mean granted. This screen is read-only.");
-            }
+            var granted = found.Count(permission => permission.IsGranted == true);
+            var notGranted = found.Count(permission => permission.IsGranted == false);
+            var noGrantRecord = found.Count(permission => permission.IsGranted is null);
+            var eligible = found.Count(permission => permission.CanChangeRuntimePermission);
+            var catalogueNote = !catalogueResult.Success || definitions.Count == 0
+                ? " Android did not provide usable protection-level metadata; permission changes are unavailable."
+                : " Protection levels came from this device's own permission catalogue.";
+            var targetSdkNote = details.TargetSdkVersion is int targetSdk
+                ? $" App target SDK: {targetSdk}."
+                : " App target SDK was not reported; permission changes are unavailable.";
 
-            SetLiveText(FooterStatusText, $"Permission inspection for {package.PackageName} completed. No permissions were changed on {_packageInventorySerial}.");
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"Read {found.Count} permission entries for {package.DisplayLabel} ({package.PackageName}) from device {_packageInventorySerial}. Granted: {granted}. Not granted: {notGranted}. No grant entry reported: {noGrantRecord}. Eligible for an individual change: {eligible}.{targetSdkNote}{catalogueNote} Only exact dangerous runtime permissions that pass the app, user and policy checks can be changed. AppOps or special app access may still restrict actual feature access.");
+            SetLiveText(
+                FooterStatusText,
+                $"Permission inspection for {package.PackageName} completed. No permissions were changed.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
@@ -436,6 +473,260 @@ public partial class MainWindow : Window
         {
             _isLoadingPackagePermissions = false;
         }
+    }
+
+    private async Task ChangeSelectedRuntimePermissionAsync()
+    {
+        if (_isChangingPackagePermission || _isLoadingPackagePermissions)
+        {
+            SetLiveText(PackagePermissionsStatusText, "Wait for the current permission operation to finish.");
+            return;
+        }
+
+        var package = GetSelectedPackage();
+        if (package is null)
+        {
+            SetLiveText(PackagePermissionsStatusText, "No app selected. Select an app in Installed apps first.");
+            return;
+        }
+
+        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission selectedPermission)
+        {
+            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission row in the Permissions Explorer table first.");
+            return;
+        }
+
+        if (!string.Equals(_permissionsPackageName, package.PackageName, StringComparison.Ordinal)
+            || string.IsNullOrWhiteSpace(_packageInventorySerial))
+        {
+            SetLiveText(PackagePermissionsStatusText, "The permission report does not match the selected app. Read permissions again before making a change.");
+            return;
+        }
+
+        if (DevicesGrid.SelectedItem is not AndroidDevice device
+            || !device.IsAuthorised
+            || !string.Equals(device.Serial, _packageInventorySerial, StringComparison.Ordinal))
+        {
+            SetLiveText(PackagePermissionsStatusText, "The original authorised device is no longer selected. Select it again and reload the app inventory before changing a permission.");
+            return;
+        }
+
+        if (!selectedPermission.CanChangeRuntimePermission)
+        {
+            SetLiveText(PackagePermissionsStatusText, $"No change was made. {selectedPermission.ChangeReadinessDisplay}. Only eligible dangerous runtime permissions can be changed.");
+            return;
+        }
+
+        _isChangingPackagePermission = true;
+        var commandWasSent = false;
+
+        try
+        {
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"Checking the current permission state again for {selectedPermission.PermissionName} on {device.DisplayModel}…");
+
+            // Re-read both sources immediately before confirmation. This prevents a stale
+            // table row, changed app target SDK, or changed permission grant from driving an action.
+            var beforeDump = await _adb.RunPackagePermissionsAsync(device.Serial, package.PackageName);
+            if (!beforeDump.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(beforeDump.StandardError)
+                        ? "Android could not refresh this app's permission state."
+                        : beforeDump.StandardError);
+            }
+
+            var beforeCatalogue = await _adb.RunPermissionCatalogAsync(device.Serial);
+            if (!beforeCatalogue.Success)
+            {
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(beforeCatalogue.StandardError)
+                        ? "Android did not provide protection-level metadata. No permission change was attempted."
+                        : beforeCatalogue.StandardError);
+            }
+
+            var beforeDefinitions = AndroidPermissionCatalogParser.Parse(beforeCatalogue.StandardOutput);
+            if (beforeDefinitions.Count == 0)
+            {
+                throw new InvalidOperationException("Android returned no permission protection metadata. No permission change was attempted.");
+            }
+
+            var beforeDetails = AdbPackageDetailsParser.Parse(beforeDump.StandardOutput);
+            var beforePermissions = AdbPackagePermissionsParser.Parse(
+                beforeDump.StandardOutput,
+                beforeDefinitions,
+                beforeDetails.TargetSdkVersion);
+
+            var selectedPackageAfterChecks = GetSelectedPackage();
+            var selectedRowAfterChecks = PackagePermissionsGrid.SelectedItem as InstalledPackagePermission;
+            if (!string.Equals(selectedPackageAfterChecks?.PackageName, package.PackageName, StringComparison.Ordinal)
+                || !string.Equals(selectedRowAfterChecks?.PermissionName, selectedPermission.PermissionName, StringComparison.Ordinal)
+                || selectedRowAfterChecks?.AndroidUserId != selectedPermission.AndroidUserId
+                || !string.Equals(selectedRowAfterChecks?.GrantCategory, selectedPermission.GrantCategory, StringComparison.Ordinal))
+            {
+                SetLiveText(
+                    PackagePermissionsStatusText,
+                    "The selected app or permission row changed while Android was being checked. No change was sent. Select the intended row and try again.");
+                return;
+            }
+
+            var currentPermission = beforePermissions.FirstOrDefault(permission =>
+                permission.PermissionName == selectedPermission.PermissionName
+                && permission.GrantCategory == "Runtime"
+                && permission.AndroidUserId == selectedPermission.AndroidUserId);
+
+            if (currentPermission is null)
+            {
+                SetLiveText(PackagePermissionsStatusText, "Android no longer reports this runtime permission for the selected user. Refresh the permission report; no change was sent.");
+                return;
+            }
+
+            if (!currentPermission.CanChangeRuntimePermission)
+            {
+                RefreshPermissionRows(package.PackageName, beforePermissions, currentPermission.PermissionName, currentPermission.AndroidUserId);
+                SetLiveText(PackagePermissionsStatusText, $"No change was made. Android's latest information says: {currentPermission.ChangeReadinessDisplay}.");
+                return;
+            }
+
+            if (currentPermission.IsGranted != selectedPermission.IsGranted)
+            {
+                RefreshPermissionRows(package.PackageName, beforePermissions, currentPermission.PermissionName, currentPermission.AndroidUserId);
+                SetLiveText(PackagePermissionsStatusText, "The permission state changed since the report was read. The table has been refreshed; review the new state before trying again. No change was sent.");
+                return;
+            }
+
+            var grant = currentPermission.IsGranted == false;
+            var action = grant ? "GRANT" : "REVOKE";
+            var message =
+                $"Permission change confirmation\n\n" +
+                $"Action: {action}\n" +
+                $"Device: {device.DisplayModel}\n" +
+                $"Device serial: {device.Serial}\n" +
+                $"App: {package.DisplayLabel}\n" +
+                $"Package: {package.PackageName}\n" +
+                $"Permission: {currentPermission.PermissionName}\n" +
+                $"Protection level: {currentPermission.ProtectionLevelDisplay}\n" +
+                $"Android user: {currentPermission.AndroidUserDisplay}\n" +
+                $"Current state: {currentPermission.GrantStateDisplay}\n" +
+                $"Meaning: {currentPermission.PermissionLabel ?? currentPermission.PermissionName}\n" +
+                $"Description: {currentPermission.PermissionDescription ?? "Android did not provide a description."}\n\n" +
+                "Granting may let this app access the protected data or feature for this Android user. " +
+                "Revoking may cause part of the app to stop working. " +
+                "This changes only this one runtime permission for this one user. " +
+                "Android AppOps or special app access may still restrict the feature after a grant. " +
+                "No other permissions will be changed.\n\nContinue?";
+
+            var confirmation = MessageBox.Show(
+                this,
+                message,
+                "Confirm Android permission change",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+            {
+                SetLiveText(PackagePermissionsStatusText, "Permission change cancelled. The phone was not changed.");
+                return;
+            }
+
+            SetLiveText(
+                PackagePermissionsStatusText,
+                $"{action} request sent for {currentPermission.PermissionName}, Android user {currentPermission.AndroidUserId}. Verifying Android's reported state…");
+
+            commandWasSent = true;
+            var changeResult = await _adb.RunRuntimePermissionChangeAsync(
+                device.Serial,
+                package.PackageName,
+                currentPermission.PermissionName,
+                currentPermission.AndroidUserId!.Value,
+                grant);
+
+            var afterDump = await _adb.RunPackagePermissionsAsync(device.Serial, package.PackageName);
+            if (!afterDump.Success)
+            {
+                throw new InvalidOperationException(
+                    "The permission command was sent, but Android's state could not be re-read. Do not retry blindly; refresh the report and check the phone first. " +
+                    afterDump.StandardError);
+            }
+
+            var afterDetails = AdbPackageDetailsParser.Parse(afterDump.StandardOutput);
+            var verifiedPermissions = AdbPackagePermissionsParser.Parse(
+                afterDump.StandardOutput,
+                beforeDefinitions,
+                afterDetails.TargetSdkVersion);
+            var verifiedPermission = verifiedPermissions.FirstOrDefault(permission =>
+                permission.PermissionName == currentPermission.PermissionName
+                && permission.GrantCategory == "Runtime"
+                && permission.AndroidUserId == currentPermission.AndroidUserId);
+
+            if (verifiedPermission is null)
+            {
+                throw new InvalidOperationException(
+                    "The permission command was sent, but Android did not return a matching permission row during verification. Refresh before retrying.");
+            }
+
+            RefreshPermissionRows(
+                package.PackageName,
+                verifiedPermissions,
+                verifiedPermission.PermissionName,
+                verifiedPermission.AndroidUserId);
+
+            if (changeResult.Success && verifiedPermission.IsGranted == grant)
+            {
+                var resultText = grant ? "granted" : "revoked";
+                SetLiveText(
+                    PackagePermissionsStatusText,
+                    $"Verified: Android Package Manager now reports {verifiedPermission.PermissionName} as {resultText} for {verifiedPermission.AndroidUserDisplay}. AppOps or special app access may still prevent the app from using the protected feature.");
+                SetLiveText(
+                    FooterStatusText,
+                    $"Verified one permission change for {package.PackageName} on {device.Serial}. No other permission was changed.");
+            }
+            else if (verifiedPermission.IsGranted == grant)
+            {
+                SetLiveText(
+                    PackagePermissionsStatusText,
+                    $"Android now reports the requested state for {verifiedPermission.PermissionName}, but ADB reported an error: {changeResult.StandardError}. The state was re-read successfully; check the device before another action.");
+            }
+            else
+            {
+                SetLiveText(
+                    PackagePermissionsStatusText,
+                    $"Android did not confirm the requested state. Current state: {verifiedPermission.GrantStateDisplay}. ADB result: {changeResult.StandardError}. No further action was taken.");
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            var recovery = commandWasSent
+                ? " The command may have reached Android, but its final state was not verified. Refresh the report before attempting anything else."
+                : " No permission change was sent.";
+            SetLiveText(PackagePermissionsStatusText, $"Permission change could not be completed: {ex.Message}.{recovery}");
+            SetLiveText(FooterStatusText, "Permission operation did not complete cleanly. Check the current phone state before retrying.");
+        }
+        finally
+        {
+            _isChangingPackagePermission = false;
+        }
+    }
+
+    private void RefreshPermissionRows(
+        string packageName,
+        IReadOnlyList<InstalledPackagePermission> permissions,
+        string selectedPermissionName,
+        int? selectedUserId)
+    {
+        PackagePermissions.Clear();
+        foreach (var permission in permissions)
+        {
+            PackagePermissions.Add(permission);
+        }
+
+        _permissionsPackageName = packageName;
+        PackagePermissionsGrid.SelectedItem = PackagePermissions.FirstOrDefault(permission =>
+            permission.PermissionName == selectedPermissionName
+            && permission.AndroidUserId == selectedUserId
+            && permission.GrantCategory == "Runtime");
     }
 
     private async Task CheckForUpdatesAsync()
