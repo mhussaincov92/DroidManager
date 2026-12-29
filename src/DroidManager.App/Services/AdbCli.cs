@@ -1,0 +1,119 @@
+using System.Diagnostics;
+
+namespace DroidManager.App.Services;
+
+internal sealed class AdbCli
+{
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(20);
+
+    public async Task<AdbCommandResult> RunDevicesAsync(CancellationToken cancellationToken = default)
+    {
+        var executable = FindAdbExecutable();
+        if (executable is null)
+        {
+            return new AdbCommandResult(
+                Success: false,
+                StandardOutput: string.Empty,
+                StandardError: "ADB was not found. Install Android SDK Platform-Tools, then add adb.exe to PATH.",
+                ExitCode: null);
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executable,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("devices");
+        startInfo.ArgumentList.Add("-l");
+
+        using var process = new Process { StartInfo = startInfo };
+        try
+        {
+            if (!process.Start())
+            {
+                return new AdbCommandResult(false, string.Empty, "Windows could not start ADB.", null);
+            }
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(CommandTimeout);
+
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                TryStop(process);
+                return new AdbCommandResult(false, string.Empty, "ADB did not respond within 20 seconds.", null);
+            }
+
+            var stdout = await stdoutTask.ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
+            return new AdbCommandResult(process.ExitCode == 0, stdout, stderr, process.ExitCode);
+        }
+        catch (OperationCanceledException)
+        {
+            TryStop(process);
+            throw;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            return new AdbCommandResult(false, string.Empty, $"Could not run ADB: {ex.Message}", null);
+        }
+    }
+
+    private static string? FindAdbExecutable()
+    {
+        var candidates = new List<string>();
+
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (!string.IsNullOrWhiteSpace(localAppData))
+        {
+            candidates.Add(Path.Combine(localAppData, "Android", "Sdk", "platform-tools", "adb.exe"));
+        }
+
+        foreach (var variable in new[] { "ANDROID_SDK_ROOT", "ANDROID_HOME" })
+        {
+            var sdk = Environment.GetEnvironmentVariable(variable);
+            if (!string.IsNullOrWhiteSpace(sdk))
+            {
+                candidates.Add(Path.Combine(sdk, "platform-tools", "adb.exe"));
+            }
+        }
+
+        var path = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            candidates.AddRange(path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                .Select(folder => Path.Combine(folder.Trim(), "adb.exe")));
+        }
+
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static void TryStop(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup after a timeout or cancellation.
+        }
+    }
+}
+
+internal sealed record AdbCommandResult(
+    bool Success,
+    string StandardOutput,
+    string StandardError,
+    int? ExitCode);

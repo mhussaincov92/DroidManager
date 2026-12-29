@@ -1,0 +1,66 @@
+# Roadmap
+
+The roadmap is staged so that device discovery and backup/restore are validated before debloating is introduced.
+
+## P0 — Project foundation
+
+- [x] Public repository and project principles.
+- [x] Native WPF app shell; no WebView2 or browser runtime.
+- [x] Read-only ADB device discovery.
+- [x] Unit tests for parsing `adb devices -l` output.
+- [x] CI build/test matrix for Windows x64 and ARM64.
+- [ ] NVDA manual test on Windows x64 and Windows ARM64.
+
+## P1 — Device and package inventory
+
+- [ ] ADB executable discovery and user-configurable path.
+- [ ] Device selection and multiple-device safety.
+- [ ] Read-only package inventory for current Android user.
+- [ ] Separate user-installed and preloaded/system package views.
+- [ ] Package detail panel: label, package ID, version, installer, APK paths and enabled state.
+- [ ] Export inventory as JSON and accessible CSV.
+
+## P2 — APK backup library
+
+- [ ] Export an app's base APK and every installed split APK.
+- [ ] Use readable folders: `output/<device-alias>/<app-name> [<package-id>]/`.
+- [ ] Preserve split names where possible and record original source paths.
+- [ ] Write `manifest.json`, `backup-info.txt` and SHA-256 checksums.
+- [ ] Detect partial, empty or changing APK sets and fail safely.
+- [ ] Browse/search local backups without a connected phone.
+- [ ] Avoid storing device serial numbers unless the user explicitly chooses to include them.
+
+## P3 — Restore
+
+- [ ] Validate manifest and all checksums before installation.
+- [ ] Restore a single APK with `adb install`.
+- [ ] Restore base + split APKs as one set with `adb install-multiple`.
+- [ ] Detect package/version/signature/downgrade conflicts and explain them.
+- [ ] Re-enable an existing disabled package.
+- [ ] Restore a factory package for the current user with `install-existing` where supported.
+- [ ] Report clearly that APK restore does not restore private app data or login state.
+
+## P4 — Community recommendations
+
+- [ ] Add independent source adapters for UAD-ng and other compatible lists.
+- [ ] Preserve each provider's original classification, description, source URL, revision and licence.
+- [ ] Show disagreements rather than hiding them behind a single score.
+- [ ] Add a separate DroidManager risk overlay and a protected-package baseline.
+- [ ] Cache downloaded data locally; manual refresh; no mandatory account or cloud service.
+
+## P5 — Reversible package management
+
+- [ ] Record package state before every change.
+- [ ] Disable first where appropriate; show the exact effect and undo path.
+- [ ] Uninstall-for-user only after explicit confirmation and backup reminder.
+- [ ] Restore system packages using `install-existing` where possible.
+- [ ] Keep an audit log and exportable change plan.
+- [ ] Never automatically act on a recommendation.
+
+## P6 — Release quality
+
+- [ ] NVDA acceptance tests for every screen and workflow.
+- [ ] Keyboard-only end-to-end tests.
+- [ ] Windows x64 and ARM64 portable builds.
+- [ ] Offline behaviour and database provenance review.
+- [ ] Documentation, threat model and release checklist.

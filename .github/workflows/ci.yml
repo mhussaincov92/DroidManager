@@ -1,0 +1,63 @@
+name: Windows build and tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate solution
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        run: dotnet restore .\DroidManager.sln
+
+      - name: Run parser tests
+        run: dotnet test .\tests\DroidManager.Tests\DroidManager.Tests.csproj --configuration Release --no-restore
+
+      - name: Build Windows desktop application
+        run: dotnet build .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --no-restore
+
+  publish:
+    name: Publish ${{ matrix.rid }}
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore application
+        run: dotnet restore .\src\DroidManager.App\DroidManager.App.csproj
+
+      - name: Publish architecture-specific preview
+        run: dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained false --output .\artifacts\${{ matrix.rid }}
+
+      - name: Upload preview build
+        uses: actions/upload-artifact@v4
+        with:
+          name: droidmanager-preview-${{ matrix.rid }}
+          path: .\artifacts\${{ matrix.rid }}\
+          if-no-files-found: error
+          retention-days: 7

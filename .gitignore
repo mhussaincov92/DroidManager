@@ -1,22 +1,18 @@
-# Build output
-bin/
-obj/
-artifacts/
-TestResults/
+# .NET build output
+**/bin/
+**/obj/
 .vs/
-.vscode/
-
-# Local user settings
 *.user
 *.suo
-*.cache
 
-# APK backups and device exports must never be committed
+# Local settings and device data
+appsettings.local.json
+*.local.json
 output/
 backups/
-*.apk
-*.apks
+*.adb-log
 
-# IDE and OS files
+# IDE / OS
+.idea/
 .DS_Store
 Thumbs.db
