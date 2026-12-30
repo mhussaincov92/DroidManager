@@ -16,7 +16,7 @@ public sealed record AndroidDevice(
     public bool IsAuthorised => string.Equals(State, "device", StringComparison.OrdinalIgnoreCase);
 
     public string DisplayModel => string.IsNullOrWhiteSpace(Model)
-        ? "Unknown Android device"
+        ? "Not reported"
         : Model.Replace('_', ' ');
 
     public string ProductDisplay => string.IsNullOrWhiteSpace(Product) ? "Not reported" : Product;
