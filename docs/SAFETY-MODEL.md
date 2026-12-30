@@ -2,7 +2,20 @@
 
 ## Default posture
 
-The default posture is inspection-only. It may invoke `adb devices -l` to discover devices and, after the user explicitly selects an authorised device, use serial-pinned ADB commands to read package inventory, package details, permission state and the device's permission catalogue. APK backup copies installer files to the PC; it does not change Android app state. The only current permission-changing operation is a single grant or revoke that passes the conservative eligibility checks below and is separately confirmed by the user. APK installation, package removal, package disabling, root and bypass operations are not implemented.
+The default posture is inspection-first. Device discovery and package queries are read-only. Every command is pinned to the single checked authorised device and the active Android user ID. Runtime permission changes remain individually gated. User-app uninstall is separately confirmed. Advanced system-package management is off by default and requires explicit opt-in acknowledgement; each package action is separately warned, target-checked and verified after the command. Root, remount, fastboot and protected system-partition modifications are not implemented.
+
+## Package management
+
+- Advanced Mode is off by default and enabling it requires acknowledgement of the risk and recovery warning.
+- Show the current Android user ID and package state (enabled, disabled or not installed for that user).
+- Use Android Package Manager's per-user `disable-user`, `enable`, `uninstall --user` and `install-existing --user` commands; never use a global uninstall for these actions.
+- An existing system package may be restored only if Package Manager can still see the system copy and the OEM build supports `install-existing`. Verify the new state by querying Package Manager again.
+- System actions name the phone, full serial, Android user, action, friendly app name and exact package ID. A single action requires the exact package ID to be typed; a batch shows every target and requires a typed phrase.
+- Bulk actions run one package at a time and stop at the first failed or unverified result. Never interpret an unverified partial batch as a complete success.
+- System-package uninstall for one user does not itself remove the protected APK from the system partition. Do not claim that it can always be restored or that the device can always be recovered.
+- Record before/after state and result in a local append-only JSONL history file. Store only a device serial suffix, not the full serial.
+- The embedded package-name catalogue is a naming aid, not a safety classifier. Do not silently block actions based on catalogue guesses or claim that an unknown package is safe.
+- Never automatically act on a recommendation.
 
 ## Permission inspection
 
