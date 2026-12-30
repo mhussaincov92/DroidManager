@@ -6,7 +6,7 @@ namespace DroidManager.Tests;
 public sealed class AndroidSystemPackageActionCommandBuilderTests
 {
     private static InstalledPackage SystemPackage(bool installed = true, bool disabled = false) =>
-        new("com.example.system", "/system/app/Example/Example.apk", 1000, true, 12) with
+        new InstalledPackage("com.example.system", "/system/app/Example/Example.apk", 1000, true, 12) with
         { IsInstalledForUser = installed, IsDisabledForUser = disabled };
 
     [Fact]
