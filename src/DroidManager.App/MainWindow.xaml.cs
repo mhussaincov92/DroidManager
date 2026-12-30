@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Data;
 using DroidManager.App.Services;
@@ -29,6 +30,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private CancellationTokenSource? _apkBackupCancellation;
     private string? _apkBackupPackageName;
     private string? _packageInventorySerial;
+    private int? _packageInventoryUserId;
     private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
     private bool _showSystemApps;
@@ -116,6 +118,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         _packageSearchText = PackageSearchBox.Text;
         PackagesView.Refresh();
+        var visiblePackages = PackagesView.Cast<InstalledPackage>().ToHashSet();
+        foreach (var hiddenPackage in Packages.Where(package => package.IsChecked && !visiblePackages.Contains(package))) hiddenPackage.IsChecked = false;
         UpdatePackageSearchSummary();
     }
 
@@ -124,6 +128,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (Packages.Count == 0)
         {
             PackageSearchResultsText.Text = "Search filters the selected app list by friendly name, package ID or Android UID.";
+            PackageSelectionSummaryText.Text = "No apps checked. Use Space on an app checkbox to select it; several apps can be checked for a bulk action.";
             return;
         }
 
@@ -134,10 +139,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         PackageSearchResultsText.Text = string.IsNullOrWhiteSpace(_packageSearchText)
             ? $"Showing {visible} {category}."
             : $"Search results: {visible} of {total} {category}.";
+        var checkedCount = PackagesView.Cast<InstalledPackage>().Count(package => package.IsChecked);
+        PackageSelectionSummaryText.Text = checkedCount == 0
+            ? "No apps checked. Use Space on an app checkbox to select it; several apps can be checked for a bulk action."
+            : $"{checkedCount} visible app(s) checked. Bulk actions apply only to these checked items.";
     }
 
     private void ClearPackageInventory()
     {
+        _packageInventoryUserId = null;
         Packages.Clear();
         PackagePermissions.Clear();
         _permissionsPackageName = null;
@@ -182,7 +192,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         var updatedSettings = _settings with
         {
-            ShowPackageIdsInInstalledApps = settingsWindow.ShowPackageIdsInInstalledApps
+            ShowPackageIdsInInstalledApps = settingsWindow.ShowPackageIdsInInstalledApps,
+            AdvancedModeEnabled = settingsWindow.AdvancedModeEnabled
         };
 
         try
@@ -220,6 +231,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         _showSystemApps = tag.Equals("System", StringComparison.Ordinal);
+        foreach (var package in Packages) package.IsChecked = false;
+        UpdatePackageSearchSummary();
         if (!IsLoaded)
         {
             return;
@@ -232,6 +245,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         ResetPermissionResultsForSelection(null);
         UpdatePackageSearchSummary();
         SetLiveText(PackagesStatusText, $"The app list now shows {category}. Use the other radio button to switch categories.");
+    }
+
+    private void PackageCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdatePackageSearchSummary();
+        var checkedPackages = GetCheckedPackages();
+        if (checkedPackages.Count == 1)
+        {
+            SetLiveText(PackageDetailsStatusText, $"Checked {checkedPackages[0].DisplayLabel}. Single-app actions will target this checked app.");
+            ResetPermissionResultsForSelection(checkedPackages[0]);
+        }
+        else if (checkedPackages.Count > 1)
+        {
+            SetLiveText(PackageDetailsStatusText, $"{checkedPackages.Count} apps checked. Single-app details and backup actions require exactly one checked app.");
+            ResetPermissionResultsForSelection(null);
+        }
+        else ResetPermissionResultsForSelection(null);
     }
 
     private void PackageList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -338,8 +368,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 : $"Selected {selected.DisplayLabel}. Choose Read permissions for selected app to inspect its Android permissions.");
     }
 
-    private InstalledPackage? GetSelectedPackage() =>
-        PackagesList.SelectedItem as InstalledPackage;
+    private IReadOnlyList<InstalledPackage> GetCheckedPackages() =>
+        PackagesView.Cast<InstalledPackage>().Where(package => package.IsChecked).ToArray();
+
+    private InstalledPackage? GetSelectedPackage()
+    {
+        var selected = GetCheckedPackages();
+        return selected.Count == 1 ? selected[0] : null;
+    }
 
     private async Task UninstallSelectedUserAppAsync()
     {
@@ -1084,7 +1120,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 AppLabel = details.AppLabel ?? package.AppLabel,
                 VersionName = details.VersionName,
-                VersionCode = details.VersionCode ?? package.VersionCode
+                VersionCode = details.VersionCode ?? package.VersionCode,
+                IsChecked = package.IsChecked
             };
             ReplacePackage(package, updated);
 
