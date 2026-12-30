@@ -267,7 +267,7 @@ public sealed class MainWindowAccessibilityTests
         var connectionStatus = FindByAutomationId(window, "DeviceConnectionStatus");
         var applicationStatus = FindByAutomationId(window, "ApplicationStatus");
         Assert.Contains(
-            "Installed apps were not loaded because no device is selected.",
+            "Installed apps were not loaded because no device is checked.",
             applicationStatus.Current.Name,
             StringComparison.OrdinalIgnoreCase);
 
