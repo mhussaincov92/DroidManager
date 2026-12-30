@@ -68,6 +68,7 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(deviceList.Current.HelpText));
         Assert.Contains("Up and Down arrows", deviceList.Current.HelpText, StringComparison.Ordinal);
         Assert.Contains("one device at a time", deviceList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("checkbox", deviceList.Current.HelpText, StringComparison.OrdinalIgnoreCase);
 
         var installedAppsTab = FindByName(sections, "Installed apps");
         ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -77,12 +78,12 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(loadAppsButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(loadAppsButton.Current.HelpText));
 
-        var uninstallButton = FindByName(window, "Uninstall selected user app for the current Android user");
+        var uninstallButton = FindByName(window, "Uninstall one checked app for the current Android user");
         Assert.Equal(ControlType.Button, uninstallButton.Current.ControlType);
         Assert.True(uninstallButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(uninstallButton.Current.HelpText));
         Assert.Contains("user-installed apps", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("system apps are protected", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Advanced Mode", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("data", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         ((InvokePattern)uninstallButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         Assert.True(
@@ -122,7 +123,9 @@ public sealed class MainWindowAccessibilityTests
         Assert.Equal(ControlType.List, packagesList.Current.ControlType);
         Assert.False(string.IsNullOrWhiteSpace(packagesList.Current.HelpText));
         Assert.Contains("Up and Down arrows", packagesList.Current.HelpText, StringComparison.Ordinal);
-        Assert.Contains("friendly app name", packagesList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("friendly name", packagesList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("checkbox", packagesList.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Space", packagesList.Current.HelpText, StringComparison.Ordinal);
 
         ActivateRadioButton(systemAppsFilter);
         Assert.True(
@@ -350,6 +353,13 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(packageIdsCheckBox.Current.HelpText));
         Assert.Contains("friendly app names", packageIdsCheckBox.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("search", packageIdsCheckBox.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+
+        var advancedMode = FindByAutomationId(settingsWindow, "AdvancedModeCheckBox");
+        Assert.Equal(ControlType.CheckBox, advancedMode.Current.ControlType);
+        Assert.Equal("Enable Advanced Mode for Android system packages", advancedMode.Current.Name);
+        Assert.True(advancedMode.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(advancedMode.Current.HelpText));
+        Assert.Contains("system-package action", advancedMode.Current.HelpText, StringComparison.OrdinalIgnoreCase);
 
         var toggle = (TogglePattern)packageIdsCheckBox.GetCurrentPattern(TogglePattern.Pattern);
         var initialState = toggle.Current.ToggleState;
