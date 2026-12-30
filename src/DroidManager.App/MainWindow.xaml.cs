@@ -201,11 +201,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             AppSettingsStore.Save(updatedSettings);
             _settings = updatedSettings;
             ShowPackageIdsInInstalledApps = updatedSettings.ShowPackageIdsInInstalledApps;
+            var advancedModeStatus = updatedSettings.AdvancedModeEnabled
+                ? "Advanced Mode is enabled; system-package changes still need individual confirmation."
+                : "Advanced Mode is off.";
             SetLiveText(
                 FooterStatusText,
-                ShowPackageIdsInInstalledApps
-                    ? "Settings saved. Android package IDs will appear beneath friendly app names."
-                    : "Settings saved. The installed-app list will show friendly app names without package IDs.");
+                $"Settings saved. {advancedModeStatus} "
+                + (ShowPackageIdsInInstalledApps
+                    ? "Android package IDs will appear beneath friendly app names."
+                    : "The installed-app list will show friendly app names without package IDs."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
