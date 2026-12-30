@@ -35,7 +35,11 @@ public sealed class MainWindowAccessibilityTests
         Assert.False(string.IsNullOrWhiteSpace(settingsButton.Current.HelpText));
         AssertSettingsWindowIsAccessible(settingsButton);
 
-        var aboutButton = FindByName(window, "Open About DroidManager");
+        // Closing the modal Settings window can invalidate the earlier UIA root;
+        // reacquire the main window before inspecting subsequent controls.
+        window = WaitForMainWindow(app);
+        var aboutButton = FindByAutomationId(window, "AboutButton");
+        Assert.Equal("Open About DroidManager", aboutButton.Current.Name);
         Assert.Equal(ControlType.Button, aboutButton.Current.ControlType);
         Assert.True(aboutButton.Current.IsKeyboardFocusable);
 
