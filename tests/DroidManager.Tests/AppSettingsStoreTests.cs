@@ -13,6 +13,7 @@ public sealed class AppSettingsStoreTests
         var settings = AppSettingsStore.Load(path);
 
         Assert.True(settings.ShowPackageIdsInInstalledApps);
+        Assert.False(settings.AdvancedModeEnabled);
     }
 
     [Theory]
@@ -26,13 +27,15 @@ public sealed class AppSettingsStoreTests
         {
             var settings = new AppSettings
             {
-                ShowPackageIdsInInstalledApps = showPackageIds
+                ShowPackageIdsInInstalledApps = showPackageIds,
+                AdvancedModeEnabled = true
             };
 
             AppSettingsStore.Save(settings, path);
             var loaded = AppSettingsStore.Load(path);
 
             Assert.Equal(showPackageIds, loaded.ShowPackageIdsInInstalledApps);
+            Assert.True(loaded.AdvancedModeEnabled);
         }
         finally
         {
