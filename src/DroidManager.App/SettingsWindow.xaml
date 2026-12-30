@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0"
@@ -37,9 +38,15 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Grid.Row="2"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right">
+        <StackPanel Grid.Row="2" Margin="0,0,0,20">
+            <TextBlock Text="Advanced package management" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <CheckBox x:Name="AdvancedModeCheckBox" Content="Enable Advanced Mode for Android system packages" IsThreeState="False" Focusable="True" IsTabStop="True"
+                      AutomationProperties.Name="Enable Advanced Mode for Android system packages" AutomationProperties.AutomationId="AdvancedModeCheckBox"
+                      AutomationProperties.HelpText="Off by default. Enabling this acknowledges that disabling or uninstalling essential system apps can break phone functions or make the device unusable. Each system-package action still has a separate warning and exact-target confirmation." />
+            <TextBlock Text="Advanced Mode permits per-user disable, enable, uninstall and restore attempts for Android system packages. It does not use root or modify the protected system partition. Restore works only while Android still has the original system package and supports install-existing."
+                       Margin="24,6,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="SaveSettingsButton"
                     Content="Save"
                     MinWidth="92"
