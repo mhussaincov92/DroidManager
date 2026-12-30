@@ -127,6 +127,34 @@ public sealed class MainWindowAccessibilityTests
         Assert.Contains("checkbox", packagesList.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Space", packagesList.Current.HelpText, StringComparison.Ordinal);
 
+        var disableSystemButton = FindByName(window, "Disable checked Android system apps");
+        Assert.Equal(ControlType.Button, disableSystemButton.Current.ControlType);
+        Assert.True(disableSystemButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(disableSystemButton.Current.HelpText));
+        ((InvokePattern)disableSystemButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(WaitForText(window, "InstalledAppsStatus", "No app selected"));
+
+        var enableSystemButton = FindByName(window, "Enable checked Android system apps");
+        Assert.Equal(ControlType.Button, enableSystemButton.Current.ControlType);
+        Assert.True(enableSystemButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(enableSystemButton.Current.HelpText));
+        ((InvokePattern)enableSystemButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(WaitForText(window, "InstalledAppsStatus", "No app selected"));
+
+        var uninstallBulkButton = FindByName(window, "Uninstall all checked Android apps for this user");
+        Assert.Equal(ControlType.Button, uninstallBulkButton.Current.ControlType);
+        Assert.True(uninstallBulkButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(uninstallBulkButton.Current.HelpText));
+        ((InvokePattern)uninstallBulkButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(WaitForText(window, "InstalledAppsStatus", "No app selected"));
+
+        var restoreSystemButton = FindByName(window, "Restore checked Android system apps from the device system image");
+        Assert.Equal(ControlType.Button, restoreSystemButton.Current.ControlType);
+        Assert.True(restoreSystemButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(restoreSystemButton.Current.HelpText));
+        ((InvokePattern)restoreSystemButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(WaitForText(window, "InstalledAppsStatus", "No app selected"));
+
         ActivateRadioButton(systemAppsFilter);
         Assert.True(
             WaitForText(window, "InstalledAppsStatus", "system apps"),
