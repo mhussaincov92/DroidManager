@@ -23,7 +23,7 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Basic read-only package inventory: package name, APK path, UID and system/user classification.
 - [ ] Package detail panel: resolved app label, installer and enabled state.
 - [x] Read package version code in the inventory and fetch version name for one selected app.
-- [x] Show a plain-text app label when Android includes one in the package dump; use the package identifier as a transparent fallback when the label is resource-based.
+- [x] Prefer Android's plain-text app label; use the bundled exact-match offline package-name catalogue or a clearly marked package-ID-derived fallback when Android supplies only a resource reference.
 - [x] One keyboard-operable User/System filter pair with shared local search by friendly name, package ID or UID.
 - [x] Saved Settings preference to show or hide package IDs in the list while retaining friendly names and package-ID search.
 - [ ] Export inventory as JSON or accessible CSV.
@@ -33,7 +33,7 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [x] Read selected-package permission information using a device-pinned `dumpsys package` query.
 - [x] Show requested permissions separately from install-time and runtime grant records.
 - [x] Show runtime grant state per Android user and expose reported grant flags.
-- [x] Accessible Permissions Explorer with a live status message, protection-type explanations and labelled permission table.
+- [x] Accessible Permissions Explorer with a live status message, protection-type explanations and one-item-at-a-time permission list.
 - [x] Read the permission catalogue and expose protection levels, groups, labels and descriptions from the selected device.
 - [x] Enforce conservative eligibility: app-requested, exact dangerous protection level, target SDK 23+, known Android user and grant state, not restricted, no fixed-policy flags, and only recognised routine state flags.
 - [x] Offer one-at-a-time runtime grant/revoke with explicit confirmation, exact-device targeting, preflight refresh and post-action Package Manager read-back.

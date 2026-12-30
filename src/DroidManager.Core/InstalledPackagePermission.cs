@@ -35,6 +35,26 @@ public sealed record InstalledPackagePermission(
         "USER_SENSITIVE_WHEN_DENIED"
     };
 
+    public string DisplayName =>
+        !string.IsNullOrWhiteSpace(PermissionLabel)
+            ? PermissionLabel.Trim()
+            : PackageNameLabelFormatter.ToReadableName(PermissionName);
+
+    public string AccessibleSummary =>
+        $"{DisplayName}. {GrantCategory} permission. {RequestedDisplay} requested. {GrantStateDisplay}. {ProtectionTypeDisplay}.";
+
+    public string AccessibleDetails =>
+        $"Requested: {RequestedDisplay}. Grant category: {GrantCategory}. Protection type: {ProtectionTypeDisplay}. " +
+        $"Protection level: {ProtectionLevelDisplay}. Permission group: {PermissionGroupDisplay}. " +
+        $"Special access route: {SpecialAccessSettingsDisplay}. Current grant state: {GrantStateDisplay}. " +
+        $"Android user: {AndroidUserDisplay}. Grant flags: {FlagsDisplay}. Change readiness: {ChangeReadinessDisplay}.";
+
+    public string AccessibleHelpText =>
+        $"{AccessibleDetails} Permission identifier: {PermissionName}." +
+        (string.IsNullOrWhiteSpace(PermissionDescription) ? string.Empty : $" Android description: {PermissionDescription}");
+
+    public override string ToString() => AccessibleSummary;
+
     public string RequestedDisplay => IsRequested ? "Yes" : "No";
 
     public string GrantStateDisplay => IsGranted switch

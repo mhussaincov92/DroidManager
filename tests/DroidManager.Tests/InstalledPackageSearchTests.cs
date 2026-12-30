@@ -106,6 +106,34 @@ public sealed class PackageNameLabelFormatterKnownPackageTests
         Assert.True(PackageNameLabelFormatter.IsKnownPackage(packageName));
     }
 
+    [Theory]
+    [InlineData("com.whatsapp", "WhatsApp")]
+    [InlineData("com.facebook.katana", "Facebook")]
+    [InlineData("com.spotify.music", "Spotify")]
+    [InlineData("com.microsoft.emmx", "Microsoft Edge")]
+    [InlineData("com.samsung.android.app.notes", "Samsung Notes")]
+    public void ToReadableName_UsesBundledOfflineCatalogue(string packageName, string expected)
+    {
+        Assert.Equal(expected, PackageNameLabelFormatter.ToReadableName(packageName));
+        Assert.True(PackageNameLabelFormatter.IsKnownPackage(packageName));
+    }
+
+    [Fact]
+    public void BundledOfflineCatalogueContainsAUsefulCommonPackageSet()
+    {
+        Assert.True(PackageNameLabelFormatter.KnownPackageCount >= 100);
+    }
+
+    [Fact]
+    public void InstalledPackage_ExplainsWhenLabelComesFromOfflineDatabase()
+    {
+        var package = new InstalledPackage("com.whatsapp", null, null, IsSystem: false);
+
+        Assert.Equal("WhatsApp", package.DisplayLabel);
+        Assert.Equal("Offline package-name database", package.NameSourceDisplay);
+        Assert.Contains("best-effort", package.AccessibleHelpText, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void InstalledPackage_ToStringIsAShortScreenReaderFriendlyRowName()
     {

@@ -23,7 +23,7 @@ The initial Windows UI Automation integration test is now part of the repository
 - Main window name and role.
 - Refresh button name, role, keyboard focusability and help text.
 - Section control and all tab names/roles/focusability.
-- Device grid name, role, help text and column headers.
+- Device list name, role, Up/Down keyboard help and one-item summaries.
 - Polite live-region settings for connection and application status.
 - A live-region change event when the refresh action updates connection status.
 - The Settings dialog exposes a named, keyboard-focusable checkbox for showing or hiding Android package IDs; Cancel discards a temporary change.
@@ -37,7 +37,7 @@ The test source lives in `tests/DroidManager.Accessibility.Tests`. CI runs it on
 3. Review the device list with NVDA and identify serial/state/model without ambiguous columns.
 4. In Installed apps, use the User apps and System apps radio buttons; confirm that the same list updates, Up/Down moves between apps, and Ctrl+Tab always leaves it. Listen to several friendly row names and their exact package IDs.
 4. Open Settings, toggle package-ID display, save, and confirm that friendly app names remain while package IDs appear or disappear from both the list and the normal row announcement. Confirm that package IDs remain searchable while hidden.
-5. Open Permissions Explorer, select a permission row and hear its protection type, current state, Android user, change-readiness reason and any mapped Settings route.
+5. Open Permissions Explorer, select a permission item and hear its protection type, current state, Android user, change-readiness reason and any mapped Settings route.
 6. For a mapped special permission, use the Settings action by keyboard and hear that it only opens Android Settings; make no change during the first test, return to DroidManager and reload the report.
 6. Use a controlled test app/device to verify the runtime-permission confirmation reads the exact device, app, permission, user and effect; test Cancel, then verify an approved test change is re-read and accurately announced.
 7. Confirm the app explains that Package Manager grant state does not guarantee AppOps or special app access.

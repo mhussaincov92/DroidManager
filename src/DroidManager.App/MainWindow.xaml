@@ -99,26 +99,32 @@
                                FontSize="15"
                                Margin="0,0,0,10"
                                TextWrapping="Wrap" />
-                    <DataGrid x:Name="DevicesGrid"
-                              Grid.Row="1"
-                              ItemsSource="{Binding Devices}"
-                              IsReadOnly="True"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              SelectionMode="Single"
-                              SelectionUnit="FullRow"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              AutomationProperties.Name="Connected Android devices"
-                              AutomationProperties.AutomationId="ConnectedDevicesGrid"
-                              AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Select one authorised row before reading installed apps. Use arrow keys to review rows and columns.">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Device serial" Binding="{Binding Serial}" Width="2*" />
-                            <DataGridTextColumn Header="Connection state" Binding="{Binding State}" Width="*" />
-                            <DataGridTextColumn Header="Model" Binding="{Binding DisplayModel}" Width="2*" />
-                            <DataGridTextColumn Header="Product" Binding="{Binding Product}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <ListBox x:Name="DevicesList"
+                             Grid.Row="1"
+                             ItemsSource="{Binding Devices}"
+                             SelectionMode="Single"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Connected Android device list"
+                             AutomationProperties.AutomationId="ConnectedDevicesList"
+                             AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Use Up and Down arrows to review one device at a time and select one authorised device before loading installed apps.">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="{x:Type ListBoxItem}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="8,6" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2">
+                                    <TextBlock Text="{Binding DisplayModel}" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ConnectionStateDisplay}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding AccessibleHelpText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </TabItem>
             <TabItem Header="Installed apps" AutomationProperties.Name="Installed apps" AutomationProperties.AutomationId="InstalledAppsTab" Focusable="True" IsTabStop="True">
@@ -317,34 +323,34 @@
                                TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.AutomationId="PackagePermissionsStatus" />
-                    <DataGrid x:Name="PackagePermissionsGrid"
-                              Grid.Row="2"
-                              ItemsSource="{Binding PackagePermissions}"
-                              IsReadOnly="True"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              SelectionMode="Single"
-                              SelectionUnit="FullRow"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              AutomationProperties.Name="Permissions for the selected Android app"
-                              AutomationProperties.AutomationId="PackagePermissionsGrid"
-                              SelectionChanged="PackagePermissionsGrid_SelectionChanged"
-                              AutomationProperties.HelpText="Permission report for the selected app. Requested permissions are not necessarily granted. Shows install-time and per-user runtime states, Android protection levels, permission groups, and whether a one-at-a-time change passes the conservative eligibility checks. AppOps or special access may still restrict an operation.">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Permission name" Binding="{Binding PermissionName}" Width="3*" />
-                            <DataGridTextColumn Header="Requested" Binding="{Binding RequestedDisplay}" Width="*" />
-                            <DataGridTextColumn Header="Grant category" Binding="{Binding GrantCategory}" Width="*" />
-                            <DataGridTextColumn Header="Protection type" Binding="{Binding ProtectionTypeDisplay}" Width="2.5*" />
-                            <DataGridTextColumn Header="Protection level" Binding="{Binding ProtectionLevelDisplay}" Width="1.5*" />
-                            <DataGridTextColumn Header="Permission group" Binding="{Binding PermissionGroupDisplay}" Width="2*" />
-                            <DataGridTextColumn Header="Special access route" Binding="{Binding SpecialAccessSettingsDisplay}" Width="2*" />
-                            <DataGridTextColumn Header="Current grant state" Binding="{Binding GrantStateDisplay}" Width="1.5*" />
-                            <DataGridTextColumn Header="Android user" Binding="{Binding AndroidUserDisplay}" Width="*" />
-                            <DataGridTextColumn Header="Grant flags" Binding="{Binding FlagsDisplay}" Width="2*" />
-                            <DataGridTextColumn Header="Change readiness" Binding="{Binding ChangeReadinessDisplay}" Width="2*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <ListBox x:Name="PackagePermissionsList"
+                             Grid.Row="2"
+                             ItemsSource="{Binding PackagePermissions}"
+                             SelectionMode="Single"
+                             SelectionChanged="PackagePermissionsList_SelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Permissions for the selected Android app"
+                             AutomationProperties.AutomationId="PackagePermissionsList"
+                             AutomationProperties.HelpText="One permission per list item. Use Up and Down arrows to move between permissions. Each item announces the permission name, requested status, current grant state and protection type. Help text provides the full group, flags, Android user and change-readiness details.">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="{x:Type ListBoxItem}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="8,6" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2">
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding PermissionName}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding AccessibleDetails}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding PermissionDescription}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </TabItem>
             <TabItem Header="APK backup" AutomationProperties.Name="APK backup" AutomationProperties.AutomationId="ApkBackupTab" Focusable="True" IsTabStop="True">
@@ -389,21 +395,31 @@
                                AutomationProperties.Name="APK backup status"
                                AutomationProperties.AutomationId="ApkBackupStatus"
                                AutomationProperties.LiveSetting="Polite" />
-                    <DataGrid x:Name="ApkBackupFilesGrid" Grid.Row="2"
-                              ItemsSource="{Binding ApkBackupFiles}"
-                              IsReadOnly="True" AutoGenerateColumns="False"
-                              CanUserAddRows="False" SelectionMode="Single"
-                              SelectionUnit="FullRow" HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              AutomationProperties.Name="Installed APK files for the selected Android app"
-                              AutomationProperties.AutomationId="ApkBackupFilesGrid"
-                              AutomationProperties.HelpText="Read-only list of installer APK files reported by Android. The base APK is listed first, followed by split APKs. Use arrow keys to review the component, filename and source path.">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="APK component" Binding="{Binding Component}" Width="*" />
-                            <DataGridTextColumn Header="APK filename" Binding="{Binding FileName}" Width="2*" />
-                            <DataGridTextColumn Header="Android source path" Binding="{Binding SourcePath}" Width="4*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <ListBox x:Name="ApkBackupFilesList" Grid.Row="2"
+                             ItemsSource="{Binding ApkBackupFiles}"
+                             SelectionMode="Single"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Installed APK files for the selected Android app"
+                             AutomationProperties.AutomationId="ApkBackupFilesList"
+                             AutomationProperties.HelpText="One APK file per list item. The base APK is listed first, followed by split APKs. Use Up and Down arrows to review the file; help text includes its Android source path.">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="{x:Type ListBoxItem}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="8,6" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2">
+                                    <TextBlock Text="{Binding ComponentDisplay}" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding FileName}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding SourcePath}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </TabItem>
             <TabItem Header="Restore" AutomationProperties.Name="Restore, planned" AutomationProperties.AutomationId="RestoreTab" Focusable="True" IsTabStop="True">

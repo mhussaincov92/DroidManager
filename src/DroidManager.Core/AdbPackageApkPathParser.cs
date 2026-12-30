@@ -7,7 +7,13 @@ namespace DroidManager.Core;
 public sealed record InstalledApkPath(
     string SourcePath,
     string FileName,
-    InstalledApkComponent Component);
+    InstalledApkComponent Component)
+{
+    public string ComponentDisplay => Component == InstalledApkComponent.Base ? "Base APK" : "Split APK";
+    public string AccessibleSummary => $"{ComponentDisplay}. {FileName}.";
+    public string AccessibleHelpText => $"APK component: {ComponentDisplay}. Filename: {FileName}. Android source path: {SourcePath}.";
+    public override string ToString() => AccessibleSummary;
+}
 
 public enum InstalledApkComponent
 {

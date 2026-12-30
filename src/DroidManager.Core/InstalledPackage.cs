@@ -29,7 +29,7 @@ public sealed record InstalledPackage(
         !string.IsNullOrWhiteSpace(AppLabel)
             ? "Android app label"
             : PackageNameLabelFormatter.IsKnownPackage(PackageName)
-                ? "Known package name"
+                ? "Offline package-name database"
                 : "Package ID-derived";
 
     /// <summary>
@@ -46,15 +46,15 @@ public sealed record InstalledPackage(
     public string AccessibleHelpText =>
         !string.IsNullOrWhiteSpace(AppLabel)
             ? $"Android app label: {AppLabel}. Exact package ID: {PackageName}."
-            : NameSourceDisplay == "Known package name"
-                ? $"Friendly name mapped from the known Android package identifier. Exact package ID: {PackageName}."
+            : NameSourceDisplay == "Offline package-name database"
+                ? $"Android did not provide a plain-text label. '{DisplayLabel}' is a best-effort match from DroidManager's bundled offline package-name database. It may not be the official app label. Exact package ID: {PackageName}."
                 : $"Android did not provide a plain-text label. '{DisplayLabel}' is a readable name derived from the package ID. Exact package ID: {PackageName}.";
 
     public string AccessibleHelpTextWithoutPackageId =>
         !string.IsNullOrWhiteSpace(AppLabel)
             ? $"Android app label: {AppLabel}."
-            : NameSourceDisplay == "Known package name"
-                ? "Friendly name mapped from a known Android package identifier."
+            : NameSourceDisplay == "Offline package-name database"
+                ? "Best-effort friendly name from DroidManager's bundled offline package-name database; Android did not provide a plain-text label."
                 : $"Android did not provide a plain-text label. '{DisplayLabel}' is a readable name derived from the package ID.";
 
     public override string ToString() => AccessibleSummary;

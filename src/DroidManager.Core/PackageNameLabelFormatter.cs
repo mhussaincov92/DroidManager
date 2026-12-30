@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace DroidManager.Core;
 
 /// <summary>
@@ -8,47 +10,51 @@ namespace DroidManager.Core;
 /// </summary>
 public static class PackageNameLabelFormatter
 {
-    private static readonly Dictionary<string, string> KnownPackageLabels =
-        new(StringComparer.OrdinalIgnoreCase)
+    private static readonly IReadOnlyDictionary<string, string> KnownPackageLabels = LoadKnownPackageLabels();
+
+    public static int KnownPackageCount => KnownPackageLabels.Count;
+
+    private static IReadOnlyDictionary<string, string> LoadKnownPackageLabels()
+    {
+        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var assembly = typeof(PackageNameLabelFormatter).Assembly;
+        var resourceName = assembly.GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith(".PackageLabels.json", StringComparison.Ordinal));
+        if (resourceName is null)
         {
-            ["com.google.android.safetycore"] = "Safety Core",
-            ["com.google.android.accessibility.switchaccess"] = "Switch Access",
-            ["com.google.android.apps.carrier.carrierwifi"] = "Carrier Wi-Fi",
-            ["com.google.android.gms"] = "Google Play services",
-            ["com.android.vending"] = "Google Play Store",
-            ["com.android.settings"] = "Settings",
-            ["com.android.systemui"] = "System UI",
-            ["com.android.permissioncontroller"] = "Permission Controller",
-            ["com.google.android.permissioncontroller"] = "Permission Controller",
-            ["com.google.android.apps.wellbeing"] = "Digital Wellbeing",
-            ["com.google.android.tts"] = "Speech Services by Google",
-            ["com.google.android.inputmethod.latin"] = "Gboard",
-            ["com.google.android.apps.photos"] = "Google Photos",
-            ["com.google.android.apps.nbu.files"] = "Files by Google",
-            ["com.google.android.apps.messaging"] = "Google Messages",
-            ["com.google.android.dialer"] = "Phone",
-            ["com.google.android.contacts"] = "Contacts",
-            ["com.google.android.calendar"] = "Google Calendar",
-            ["com.google.android.googlequicksearchbox"] = "Google",
-            ["com.google.android.webview"] = "Android System WebView",
-            ["com.google.android.setupwizard"] = "Android Setup",
-            ["com.google.android.apps.restore"] = "Data Restore Tool",
-            ["com.google.android.apps.maps"] = "Google Maps",
-            ["com.google.android.youtube"] = "YouTube",
-            ["com.google.android.apps.docs"] = "Google Drive",
-            ["com.google.android.gm"] = "Gmail",
-            ["com.google.android.apps.tachyon"] = "Google Meet",
-            ["com.google.android.apps.youtube.music"] = "YouTube Music",
-            ["com.google.android.apps.walletnfcrel"] = "Google Wallet",
-            ["com.google.android.apps.chromecast.app"] = "Google Home",
-            ["com.android.documentsui"] = "Files",
-            ["com.google.android.documentsui"] = "Files",
-            ["com.android.chrome"] = "Chrome",
-            ["com.google.android.apps.nexuslauncher"] = "Pixel Launcher",
-            ["com.android.phone"] = "Phone services",
-            ["com.android.providers.media"] = "Media storage",
-            ["com.android.providers.downloads"] = "Download manager"
-        };
+            return labels;
+        }
+
+        using var stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+        {
+            return labels;
+        }
+
+        using var document = JsonDocument.Parse(stream);
+        if (!document.RootElement.TryGetProperty("entries", out var entries)
+            || entries.ValueKind != JsonValueKind.Object)
+        {
+            return labels;
+        }
+
+        foreach (var entry in entries.EnumerateObject())
+        {
+            var label = entry.Value.GetString();
+            if (IsValidPackageName(entry.Name) && !string.IsNullOrWhiteSpace(label))
+            {
+                labels.TryAdd(entry.Name, label.Trim());
+            }
+        }
+
+        return labels;
+    }
+
+    private static bool IsValidPackageName(string packageName) =>
+        !string.IsNullOrWhiteSpace(packageName)
+        && packageName.Split('.').All(segment =>
+            segment.Length > 0
+            && segment.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'));
 
     private static readonly (string Token, string Display)[] KnownTokens =
     [
@@ -140,7 +146,7 @@ public static class PackageNameLabelFormatter
             return packageName;
         }
 
-        var readable = SplitKnownTokens(finalSegment);
+        var readable = string.Join(' ', finalSegment.Replace('_', ' ').Replace('-', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(SplitKnownTokens));
         return string.IsNullOrWhiteSpace(readable) ? packageName : readable;
     }
 

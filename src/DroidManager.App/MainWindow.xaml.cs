@@ -288,9 +288,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _apkBackupCancellation.Cancel();
     }
 
-    private void PackagePermissionsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void PackagePermissionsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
+        if (PackagePermissionsList.SelectedItem is not InstalledPackagePermission permission)
         {
             return;
         }
@@ -345,7 +345,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return false;
         }
 
-        if (DevicesGrid.SelectedItem is not AndroidDevice selectedDevice)
+        if (DevicesList.SelectedItem is not AndroidDevice selectedDevice)
         {
             SetLiveText(ApkBackupStatusText, "No device selected. Open Devices, select one authorised phone, and load its installed apps.");
             return false;
@@ -637,7 +637,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void EnsureBackupSelectionStillMatches(AndroidDevice device, InstalledPackage package)
     {
-        if (DevicesGrid.SelectedItem is not AndroidDevice currentDevice
+        if (DevicesList.SelectedItem is not AndroidDevice currentDevice
             || !currentDevice.IsAuthorised
             || !string.Equals(currentDevice.Serial, device.Serial, StringComparison.Ordinal)
             || !string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal)
@@ -745,7 +745,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (DevicesGrid.SelectedItem is not AndroidDevice device)
+        if (DevicesList.SelectedItem is not AndroidDevice device)
         {
             SetLiveText(PackagesStatusText, "No device selected. Open the Devices tab and select one authorised device first.");
             SetLiveText(FooterStatusText, "Installed apps were not loaded because no device is selected.");
@@ -918,7 +918,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         _isLoadingPackagePermissions = true;
         PackagePermissions.Clear();
-        PackagePermissionsGrid.SelectedItem = null;
+        PackagePermissionsList.SelectedItem = null;
         _permissionsPackageName = null;
         SetLiveText(PackagePermissionsStatusText, $"Reading permission state and protection metadata for {package.DisplayLabel} from device {_packageInventorySerial}…");
 
@@ -1002,9 +1002,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission permission)
+        if (PackagePermissionsList.SelectedItem is not InstalledPackagePermission permission)
         {
-            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission row in the Permissions Explorer table first.");
+            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission in the Permissions Explorer list first.");
             return;
         }
 
@@ -1015,7 +1015,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (DevicesGrid.SelectedItem is not AndroidDevice device
+        if (DevicesList.SelectedItem is not AndroidDevice device
             || !device.IsAuthorised
             || !string.Equals(device.Serial, _packageInventorySerial, StringComparison.Ordinal))
         {
@@ -1093,9 +1093,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (PackagePermissionsGrid.SelectedItem is not InstalledPackagePermission selectedPermission)
+        if (PackagePermissionsList.SelectedItem is not InstalledPackagePermission selectedPermission)
         {
-            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission row in the Permissions Explorer table first.");
+            SetLiveText(PackagePermissionsStatusText, "No permission selected. Select one permission in the Permissions Explorer list first.");
             return;
         }
 
@@ -1106,7 +1106,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        if (DevicesGrid.SelectedItem is not AndroidDevice device
+        if (DevicesList.SelectedItem is not AndroidDevice device
             || !device.IsAuthorised
             || !string.Equals(device.Serial, _packageInventorySerial, StringComparison.Ordinal))
         {
@@ -1130,7 +1130,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 $"Checking the current permission state again for {selectedPermission.PermissionName} on {device.DisplayModel}…");
 
             // Re-read both sources immediately before confirmation. This prevents a stale
-            // table row, changed app target SDK, or changed permission grant from driving an action.
+            // list item, changed app target SDK, or changed permission grant from driving an action.
             var beforeDump = await _adb.RunPackagePermissionsAsync(device.Serial, package.PackageName);
             if (!beforeDump.Success)
             {
@@ -1162,7 +1162,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 beforeDetails.TargetSdkVersion);
 
             var selectedPackageAfterChecks = GetSelectedPackage();
-            var selectedRowAfterChecks = PackagePermissionsGrid.SelectedItem as InstalledPackagePermission;
+            var selectedRowAfterChecks = PackagePermissionsList.SelectedItem as InstalledPackagePermission;
             if (!string.Equals(selectedPackageAfterChecks?.PackageName, package.PackageName, StringComparison.Ordinal)
                 || !string.Equals(selectedRowAfterChecks?.PermissionName, selectedPermission.PermissionName, StringComparison.Ordinal)
                 || selectedRowAfterChecks?.AndroidUserId != selectedPermission.AndroidUserId
@@ -1170,7 +1170,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 SetLiveText(
                     PackagePermissionsStatusText,
-                    "The selected app or permission row changed while Android was being checked. No change was sent. Select the intended row and try again.");
+                    "The selected app or permission item changed while Android was being checked. No change was sent. Select the intended row and try again.");
                 return;
             }
 
@@ -1195,7 +1195,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (currentPermission.IsGranted != selectedPermission.IsGranted)
             {
                 RefreshPermissionRows(package.PackageName, beforePermissions, currentPermission.PermissionName, currentPermission.AndroidUserId);
-                SetLiveText(PackagePermissionsStatusText, "The permission state changed since the report was read. The table has been refreshed; review the new state before trying again. No change was sent.");
+                SetLiveText(PackagePermissionsStatusText, "The permission state changed since the report was read. The list has been refreshed; review the new state before trying again. No change was sent.");
                 return;
             }
 
@@ -1267,7 +1267,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             if (verifiedPermission is null)
             {
                 throw new InvalidOperationException(
-                    "The permission command was sent, but Android did not return a matching permission row during verification. Refresh before retrying.");
+                    "The permission command was sent, but Android did not return a matching permission item during verification. Refresh before retrying.");
             }
 
             RefreshPermissionRows(
@@ -1326,7 +1326,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         _permissionsPackageName = packageName;
-        PackagePermissionsGrid.SelectedItem = PackagePermissions.FirstOrDefault(permission =>
+        PackagePermissionsList.SelectedItem = PackagePermissions.FirstOrDefault(permission =>
             permission.PermissionName == selectedPermissionName
             && permission.AndroidUserId == selectedUserId
             && permission.GrantCategory == "Runtime");

@@ -45,6 +45,9 @@ Both reference repositories publish MIT licences. DroidManager's current UIA tes
 
 ## Installed apps
 
+Android sometimes returns only a label resource reference instead of human-readable text. DroidManager includes a small, embedded offline catalogue of common package IDs (AOSP, Google, Samsung, Motorola and popular third-party apps). It prefers Android's actual text label, then an exact catalogue match, then a clearly identified package-ID-derived fallback. Catalogue names are best-effort hints, not guaranteed official app names; an unknown ID remains visibly identified as an inferred label. The catalogue is local and requires no internet connection.
+
+
 Open **Devices** and select one authorised device row. Open **Installed apps** and choose **Load installed apps for selected device**. DroidManager runs read-only Package Manager queries, pins both commands to the selected serial with ADB's `-s` option, and displays package type, package name, APK path and Android UID.
 
 The Installed apps screen contains one selectable app list, not nested User/System tabs or a spreadsheet-style table. Use the **Show user apps** and **Show system apps** radio buttons above the list to change category; the selected category is announced. Use Up and Down arrows to move between apps. Tab to the category radio buttons and use the arrow keys to switch them, or activate the named radio button directly. **Ctrl+Tab** and **Ctrl+Shift+Tab** leave and return to the main sections even when focus is inside the app list.
@@ -57,7 +60,7 @@ Load an app inventory for one authorised device, select an app in **Installed ap
 
 The report keeps three sources separate: permissions requested by the app, install-time grant records, and runtime grant records. Runtime entries include the Android user ID and any flags reported by Package Manager. A requested permission is not automatically treated as granted. A requested permission with no matching grant record is shown as **No grant entry reported**, not as denied.
 
-DroidManager also reads the selected device's own permission catalogue using `pm list permissions -g -f`. The table shows the raw protection level and a plain-language protection type, permission group, current state, Android user, flags and a **Change readiness** explanation. Normal permissions are install-time grants; dangerous permissions are runtime permissions; signature and privileged permissions remain protected. Special protection modifiers such as `appop` are kept visible rather than being flattened into a generic category.
+DroidManager also reads the selected device's own permission catalogue using `pm list permissions -g -f`. The permission list presents one permission per selectable item. Each item includes its readable name, requested state, grant state and protection type; its help text supplies the group, Android user, flags, special-access route and **Change readiness** explanation. Normal permissions are install-time grants; dangerous permissions are runtime permissions; signature and privileged permissions remain protected. Special protection modifiers such as `appop` are kept visible rather than being flattened into a generic category.
 
 A permission row is eligible for a change only when Android reports all of the following: the app requested it; it is an ordinary `dangerous` runtime permission (no extra protection modifiers); its Android user is known; the grant state is known; the permission is not marked restricted; the app target SDK is at least 23; and no `SYSTEM_FIXED`, `POLICY_FIXED` or `USER_FIXED` flag blocks the operation. Only familiar user-state flags are accepted; any unrecognised permission flag is treated as a policy signal and blocks changes. Unknown or missing metadata means no change is offered. These are conservative eligibility checks, not a promise that every device policy or OEM implementation will accept the operation. Android documents the shell grant/revoke restrictions and protection-level model in its [ADB command reference](https://developer.android.com/tools/adb#pm) and [permission protection-level guide](https://developer.android.com/guide/topics/permissions/overview#protection-level).
 
@@ -82,7 +85,7 @@ The About screen shows the app version, developer, copyright year, current Windo
 
 ## Accessibility tests
 
-The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device and package table headers, the User apps and System apps tabs, the shared search field, the selected-app details control, Permissions Explorer actions and table headers, APK backup Inspect/Create/Cancel actions and APK-list headers, keyboard reachability and no-selection messages, live-region announcement events, and About-screen information.
+The dedicated `DroidManager.Accessibility.Tests` project starts the real WPF application and checks its Windows UI Automation tree. It verifies accessible names, keyboard focusability, tab names, device, app, permission and APK lists, one-item-at-a-time navigation help, the User apps and System apps filters, the shared search field, selected-app details, Permissions Explorer actions, and APK backup Inspect/Create/Cancel actions, keyboard reachability and no-selection messages, live-region announcement events, and About-screen information.
 
 Run it on Windows with an interactive desktop:
 
@@ -104,7 +107,7 @@ dotnet build .\DroidManager.sln -c Release
 dotnet run --project .\src\DroidManager.App\DroidManager.App.csproj
 ```
 
-ADB must be installed separately and available on `PATH`, or in an Android SDK location detected by DroidManager. The application runs `adb devices -l` for discovery and only queries installed packages after the user selects an authorised device. APK export copies installer files only; APK installation, package removal and disabling are not implemented. The only device-changing action currently supported is an individually confirmed, tightly gated runtime permission grant or revoke as described above.
+ADB must be installed separately and available on `PATH`, or in an Android SDK location detected by DroidManager. The application runs `adb devices -l` for discovery and only queries installed packages after the user selects an authorised device. APK export copies installer files only; APK installation and system-app removal or disabling are not implemented. A separately confirmed uninstall-for-current-user action is limited to user-installed apps. The only device-changing action currently supported is an individually confirmed, tightly gated runtime permission grant or revoke as described above.
 
 ## APK-only backup
 

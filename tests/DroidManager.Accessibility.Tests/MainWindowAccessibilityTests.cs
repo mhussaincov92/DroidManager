@@ -63,23 +63,11 @@ public sealed class MainWindowAccessibilityTests
             Assert.True(tab.Current.IsKeyboardFocusable);
         }
 
-        var deviceGrid = FindByName(window, "Connected Android devices");
-        Assert.Equal(ControlType.DataGrid, deviceGrid.Current.ControlType);
-        Assert.False(string.IsNullOrWhiteSpace(deviceGrid.Current.HelpText));
-
-        var headerItems = deviceGrid.FindAll(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem));
-
-        var actualHeaders = headerItems
-            .Cast<AutomationElement>()
-            .Select(element => element.Current.Name)
-            .ToHashSet(StringComparer.Ordinal);
-
-        Assert.Contains("Device serial", actualHeaders);
-        Assert.Contains("Connection state", actualHeaders);
-        Assert.Contains("Model", actualHeaders);
-        Assert.Contains("Product", actualHeaders);
+        var deviceList = FindByName(window, "Connected Android device list");
+        Assert.Equal(ControlType.List, deviceList.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(deviceList.Current.HelpText));
+        Assert.Contains("Up and Down arrows", deviceList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("one device at a time", deviceList.Current.HelpText, StringComparison.Ordinal);
 
         var installedAppsTab = FindByName(sections, "Installed apps");
         ((SelectionItemPattern)installedAppsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -157,26 +145,11 @@ public sealed class MainWindowAccessibilityTests
             WaitForText(window, "PackagePermissionsStatus", "No app selected"),
             "The permissions action must explain how to select an app when none is selected.");
 
-        var permissionsGrid = FindByName(window, "Permissions for the selected Android app");
-        Assert.Equal(ControlType.DataGrid, permissionsGrid.Current.ControlType);
-        Assert.False(string.IsNullOrWhiteSpace(permissionsGrid.Current.HelpText));
-        var permissionHeaders = permissionsGrid.FindAll(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
-            .Cast<AutomationElement>()
-            .Select(element => element.Current.Name)
-            .ToHashSet(StringComparer.Ordinal);
-        Assert.Contains("Permission name", permissionHeaders);
-        Assert.Contains("Requested", permissionHeaders);
-        Assert.Contains("Grant category", permissionHeaders);
-        Assert.Contains("Protection type", permissionHeaders);
-        Assert.Contains("Protection level", permissionHeaders);
-        Assert.Contains("Permission group", permissionHeaders);
-        Assert.Contains("Special access route", permissionHeaders);
-        Assert.Contains("Current grant state", permissionHeaders);
-        Assert.Contains("Android user", permissionHeaders);
-        Assert.Contains("Grant flags", permissionHeaders);
-        Assert.Contains("Change readiness", permissionHeaders);
+        var permissionsList = FindByName(window, "Permissions for the selected Android app");
+        Assert.Equal(ControlType.List, permissionsList.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(permissionsList.Current.HelpText));
+        Assert.Contains("One permission per list item", permissionsList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("Up and Down arrows", permissionsList.Current.HelpText, StringComparison.Ordinal);
 
         var openSettingsButton = FindByName(window, "Open Android special-access Settings for the selected permission");
         Assert.Equal(ControlType.Button, openSettingsButton.Current.ControlType);
@@ -224,18 +197,11 @@ public sealed class MainWindowAccessibilityTests
             WaitForText(window, "ApkBackupStatus", "No APK backup is running"),
             "The cancel action must explain that no backup is running.");
 
-        var apkBackupGrid = FindByName(window, "Installed APK files for the selected Android app");
-        Assert.Equal(ControlType.DataGrid, apkBackupGrid.Current.ControlType);
-        Assert.False(string.IsNullOrWhiteSpace(apkBackupGrid.Current.HelpText));
-        var apkHeaders = apkBackupGrid.FindAll(
-            TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.HeaderItem))
-            .Cast<AutomationElement>()
-            .Select(element => element.Current.Name)
-            .ToHashSet(StringComparer.Ordinal);
-        Assert.Contains("APK component", apkHeaders);
-        Assert.Contains("APK filename", apkHeaders);
-        Assert.Contains("Android source path", apkHeaders);
+        var apkBackupList = FindByName(window, "Installed APK files for the selected Android app");
+        Assert.Equal(ControlType.List, apkBackupList.Current.ControlType);
+        Assert.False(string.IsNullOrWhiteSpace(apkBackupList.Current.HelpText));
+        Assert.Contains("One APK file per list item", apkBackupList.Current.HelpText, StringComparison.Ordinal);
+        Assert.Contains("Up and Down arrows", apkBackupList.Current.HelpText, StringComparison.Ordinal);
 
         ((SelectionItemPattern)permissionsTab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
 
@@ -261,6 +227,11 @@ public sealed class MainWindowAccessibilityTests
             "Installed apps were not loaded because no device is selected.",
             applicationStatus.Current.Name,
             StringComparison.OrdinalIgnoreCase);
+
+        var remainingGrids = window.FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid));
+        Assert.Empty(remainingGrids.Cast<AutomationElement>());
 
         AssertLiveRegionAnnouncesRefresh(refresh, connectionStatus);
         AssertAboutWindowIsAccessible(aboutButton);
