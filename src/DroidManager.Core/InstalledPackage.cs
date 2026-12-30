@@ -45,12 +45,12 @@ public sealed record InstalledPackage(
     /// Short, useful name for UI Automation and screen-reader list-item announcements
     /// when package identifiers are enabled in Settings.
     /// </summary>
-    public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. {PackageStateDisplay}. Package ID {PackageName}.";
+    public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. Package ID {PackageName}.";
 
     /// <summary>
     /// Short row name for the preference that hides package identifiers.
     /// </summary>
-    public string AccessibleSummaryWithoutPackageId => $"{DisplayLabel}. {PackageType}. {PackageStateDisplay}.";
+    public string AccessibleSummaryWithoutPackageId => $"{DisplayLabel}. {PackageType}.";
 
     public string AccessibleHelpText =>
         !string.IsNullOrWhiteSpace(AppLabel)
