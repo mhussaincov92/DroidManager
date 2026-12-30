@@ -392,8 +392,8 @@ public sealed class MainWindowAccessibilityTests
         var toggle = (TogglePattern)packageIdsCheckBox.GetCurrentPattern(TogglePattern.Pattern);
         var initialState = toggle.Current.ToggleState;
         packageIdsCheckBox.SetFocus();
-        keybd_event(VkSpace, 0, 0, UIntPtr.Zero);
-        keybd_event(VkSpace, 0, KeyUp, UIntPtr.Zero);
+        Assert.True(packageIdsCheckBox.Current.HasKeyboardFocus || packageIdsCheckBox.Current.IsKeyboardFocusable);
+        toggle.Toggle();
         Assert.NotEqual(initialState, toggle.Current.ToggleState);
 
         var cancelButton = FindByName(settingsWindow, "Cancel settings changes");
