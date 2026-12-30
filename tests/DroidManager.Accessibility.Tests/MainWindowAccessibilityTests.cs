@@ -82,7 +82,7 @@ public sealed class MainWindowAccessibilityTests
         Assert.Equal(ControlType.Button, uninstallButton.Current.ControlType);
         Assert.True(uninstallButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(uninstallButton.Current.HelpText));
-        Assert.Contains("user-installed apps", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("exactly one app", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Advanced Mode", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("data", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
         ((InvokePattern)uninstallButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
