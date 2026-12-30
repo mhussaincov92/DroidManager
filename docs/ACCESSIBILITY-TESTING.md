@@ -17,7 +17,8 @@ Taskmon is another useful reference for explicit accessible descriptions on nati
 - One read-only installed-app ListBox with accessible list-item names and help text; it is not a spreadsheet-style grid.
 - User apps and System apps radio filters, with checked-state and keyboard-focus assertions.
 - Real Ctrl+Tab and Ctrl+Shift+Tab key presses from inside the app list, verifying that the user can leave and return to the main sections.
-- A keyboard-focusable search field with a clear help text explaining that it filters both tabs by package name, APK path or UID.
+- A keyboard-focusable search field with a clear help text explaining that it filters the current category by friendly name, package ID or UID.
+- The Settings button and its Settings dialog, including the accessible package-ID checkbox, keyboard toggle operation and Cancel action.
 - A keyboard-reachable selected-app details button at all times; activating it without a selected row announces that an app must be selected, and successful or failed reads are reported through a polite status region.
 - A Permissions Explorer tab with keyboard-reachable read, runtime-change and special-access Settings actions; invoking these without an app announces how to proceed. Its labelled data grid exposes permission name, requested state, grant category, protection type and level, permission group, special-access Settings route, grant state, Android user, flags and change-readiness reason.
 - An APK backup tab with keyboard-reachable Inspect, Create and Cancel actions; invoking Inspect or Create without an app announces how to proceed. Its labelled data grid exposes APK component, filename and Android source path.

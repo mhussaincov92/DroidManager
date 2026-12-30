@@ -1,0 +1,59 @@
+<Window x:Class="DroidManager.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DroidManager settings"
+        AutomationProperties.Name="DroidManager settings"
+        AutomationProperties.AutomationId="SettingsWindow"
+        Width="520"
+        SizeToContent="Height"
+        MinWidth="480"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="Installed apps"
+                   FontSize="18"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,12" />
+
+        <StackPanel Grid.Row="1" Margin="0,0,0,20">
+            <CheckBox x:Name="ShowPackageIdsCheckBox"
+                      Content="Show Android package IDs in the installed-app list"
+                      IsThreeState="False"
+                      Focusable="True"
+                      IsTabStop="True"
+                      AutomationProperties.Name="Show Android package IDs in the installed-app list"
+                      AutomationProperties.AutomationId="ShowPackageIdsCheckBox"
+                      AutomationProperties.HelpText="When checked, IDs such as com.android.settings appear beneath friendly app names and are included in the normal list announcement. When unchecked, friendly app names remain. Package IDs can still be used in search." />
+            <TextBlock Text="Turn this off for a cleaner list and shorter screen-reader announcements. Friendly names and name-source information are kept."
+                       Margin="24,6,0,0"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+            <Button x:Name="SaveSettingsButton"
+                    Content="Save"
+                    MinWidth="92"
+                    IsDefault="True"
+                    Click="SaveButton_Click"
+                    AutomationProperties.Name="Save settings"
+                    AutomationProperties.AutomationId="SaveSettingsButton" />
+            <Button x:Name="CancelSettingsButton"
+                    Content="Cancel"
+                    MinWidth="92"
+                    Margin="8,0,0,0"
+                    IsCancel="True"
+                    AutomationProperties.Name="Cancel settings changes"
+                    AutomationProperties.AutomationId="CancelSettingsButton" />
+        </StackPanel>
+    </Grid>
+</Window>

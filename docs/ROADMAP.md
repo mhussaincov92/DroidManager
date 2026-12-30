@@ -24,7 +24,8 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [ ] Package detail panel: resolved app label, installer and enabled state.
 - [x] Read package version code in the inventory and fetch version name for one selected app.
 - [x] Show a plain-text app label when Android includes one in the package dump; use the package identifier as a transparent fallback when the label is resource-based.
-- [x] Separate User apps and System apps tabs with shared local search by package name, APK path or UID.
+- [x] One keyboard-operable User/System filter pair with shared local search by friendly name, package ID or UID.
+- [x] Saved Settings preference to show or hide package IDs in the list while retaining friendly names and package-ID search.
 - [ ] Export inventory as JSON or accessible CSV.
 
 ## P1.5 — Permissions Explorer

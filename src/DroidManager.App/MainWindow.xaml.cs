@@ -14,7 +14,7 @@ using DroidManager.Core;
 
 namespace DroidManager.App;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private readonly AdbCli _adb = new();
     private bool _isRefreshing;
@@ -31,6 +31,8 @@ public partial class MainWindow : Window
     private string? _permissionsPackageName;
     private string _packageSearchText = string.Empty;
     private bool _showSystemApps;
+    private bool _showPackageIdsInInstalledApps = true;
+    private AppSettings _settings = new();
 
     private readonly CollectionViewSource _packagesSource = new();
 
@@ -40,9 +42,29 @@ public partial class MainWindow : Window
     public ObservableCollection<InstalledApkPath> ApkBackupFiles { get; } = new();
     public ICollectionView PackagesView => _packagesSource.View;
 
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public bool ShowPackageIdsInInstalledApps
+    {
+        get => _showPackageIdsInInstalledApps;
+        private set
+        {
+            if (_showPackageIdsInInstalledApps == value)
+            {
+                return;
+            }
+
+            _showPackageIdsInInstalledApps = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowPackageIdsInInstalledApps)));
+        }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
+
+        _settings = AppSettingsStore.Load();
+        ShowPackageIdsInInstalledApps = _settings.ShowPackageIdsInInstalledApps;
 
         _packagesSource.Source = Packages;
         _packagesSource.Filter += (_, args) =>
@@ -143,6 +165,45 @@ public partial class MainWindow : Window
     private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         await CheckForUpdatesAsync();
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var settingsWindow = new SettingsWindow(_settings)
+        {
+            Owner = this
+        };
+
+        if (settingsWindow.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var updatedSettings = _settings with
+        {
+            ShowPackageIdsInInstalledApps = settingsWindow.ShowPackageIdsInInstalledApps
+        };
+
+        try
+        {
+            AppSettingsStore.Save(updatedSettings);
+            _settings = updatedSettings;
+            ShowPackageIdsInInstalledApps = updatedSettings.ShowPackageIdsInInstalledApps;
+            SetLiveText(
+                FooterStatusText,
+                ShowPackageIdsInInstalledApps
+                    ? "Settings saved. Android package IDs will appear beneath friendly app names."
+                    : "Settings saved. The installed-app list will show friendly app names without package IDs.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            MessageBox.Show(
+                this,
+                $"Settings could not be saved. Your previous settings remain active. {ex.Message}",
+                "Could not save settings",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 
     private async void LoadInstalledAppsButton_Click(object sender, RoutedEventArgs e)

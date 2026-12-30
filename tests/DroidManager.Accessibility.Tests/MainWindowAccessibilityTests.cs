@@ -29,6 +29,12 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(updateButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(updateButton.Current.HelpText));
 
+        var settingsButton = FindByName(window, "Open DroidManager settings");
+        Assert.Equal(ControlType.Button, settingsButton.Current.ControlType);
+        Assert.True(settingsButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(settingsButton.Current.HelpText));
+        AssertSettingsWindowIsAccessible(settingsButton);
+
         var aboutButton = FindByName(window, "Open About DroidManager");
         Assert.Equal(ControlType.Button, aboutButton.Current.ControlType);
         Assert.True(aboutButton.Current.IsKeyboardFocusable);
@@ -343,6 +349,36 @@ public sealed class MainWindowAccessibilityTests
         }
 
         return false;
+    }
+
+    private static void AssertSettingsWindowIsAccessible(AutomationElement settingsButton)
+    {
+        ((InvokePattern)settingsButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+
+        var settingsWindow = WaitForElementByName("DroidManager settings");
+        Assert.Equal(ControlType.Window, settingsWindow.Current.ControlType);
+
+        var packageIdsCheckBox = FindByAutomationId(settingsWindow, "ShowPackageIdsCheckBox");
+        Assert.Equal(ControlType.CheckBox, packageIdsCheckBox.Current.ControlType);
+        Assert.Equal(
+            "Show Android package IDs in the installed-app list",
+            packageIdsCheckBox.Current.Name);
+        Assert.True(packageIdsCheckBox.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(packageIdsCheckBox.Current.HelpText));
+        Assert.Contains("friendly app names", packageIdsCheckBox.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("search", packageIdsCheckBox.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+
+        var toggle = (TogglePattern)packageIdsCheckBox.GetCurrentPattern(TogglePattern.Pattern);
+        var initialState = toggle.Current.ToggleState;
+        packageIdsCheckBox.SetFocus();
+        keybd_event(VkSpace, 0, 0, UIntPtr.Zero);
+        keybd_event(VkSpace, 0, KeyUp, UIntPtr.Zero);
+        Assert.NotEqual(initialState, toggle.Current.ToggleState);
+
+        var cancelButton = FindByName(settingsWindow, "Cancel settings changes");
+        Assert.Equal(ControlType.Button, cancelButton.Current.ControlType);
+        Assert.True(cancelButton.Current.IsKeyboardFocusable);
+        ((InvokePattern)cancelButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
 
     private static void AssertAboutWindowIsAccessible(AutomationElement aboutButton)

@@ -33,9 +33,15 @@ public sealed record InstalledPackage(
                 : "Package ID-derived";
 
     /// <summary>
-    /// Short, useful name for UI Automation and screen-reader row announcements.
+    /// Short, useful name for UI Automation and screen-reader row announcements
+    /// when package identifiers are enabled in Settings.
     /// </summary>
     public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. Package ID {PackageName}.";
+
+    /// <summary>
+    /// Short row name for the preference that hides package identifiers.
+    /// </summary>
+    public string AccessibleSummaryWithoutPackageId => $"{DisplayLabel}. {PackageType}.";
 
     public string AccessibleHelpText =>
         !string.IsNullOrWhiteSpace(AppLabel)
@@ -43,6 +49,13 @@ public sealed record InstalledPackage(
             : NameSourceDisplay == "Known package name"
                 ? $"Friendly name mapped from the known Android package identifier. Exact package ID: {PackageName}."
                 : $"Android did not provide a plain-text label. '{DisplayLabel}' is a readable name derived from the package ID. Exact package ID: {PackageName}.";
+
+    public string AccessibleHelpTextWithoutPackageId =>
+        !string.IsNullOrWhiteSpace(AppLabel)
+            ? $"Android app label: {AppLabel}."
+            : NameSourceDisplay == "Known package name"
+                ? "Friendly name mapped from a known Android package identifier."
+                : $"Android did not provide a plain-text label. '{DisplayLabel}' is a readable name derived from the package ID.";
 
     public override string ToString() => AccessibleSummary;
 }
