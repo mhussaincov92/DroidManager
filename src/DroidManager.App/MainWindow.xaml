@@ -193,7 +193,8 @@
                         <TextBlock x:Name="PackageSearchResultsText" Text="Search filters the selected category by friendly name, package ID or Android UID."
                                    Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.Name="Package search results summary" AutomationProperties.AutomationId="PackageSearchResults" />
                         <TextBlock x:Name="PackageSelectionSummaryText" Text="No apps checked. Use Space on an app checkbox to select it; several apps can be checked for a bulk action."
-                                   Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.Name="Checked Android app selection summary" AutomationProperties.AutomationId="PackageSelectionSummary" />
+                                   Margin="0,4,0,0" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="PackageSelectionSummary" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Text="Use the User apps and System apps radio buttons to choose the list. Ctrl+Tab leaves Installed apps even when focus is inside the app list."
                                    Margin="0,4,0,0"
                                    TextWrapping="Wrap"
