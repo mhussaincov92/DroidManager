@@ -661,7 +661,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         try
         {
-            var suffix = device.Serial.Length <= 4 ? device.Serial : device.Serial[^4..];
+            var suffix = device.Serial.Length <= 4 ? "****" : device.Serial[^4..];
             PackageActionHistoryStore.Append(new PackageActionHistoryEntry(
                 DateTimeOffset.UtcNow, action.ToString(), device.DisplayModel, suffix, androidUserId,
                 package.DisplayLabel, package.PackageName, previousState, resultingState, success, detail));
@@ -683,13 +683,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(dialog, title);
         var panel = new StackPanel { Margin = new Thickness(18) };
-        var warningText = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
-        AutomationProperties.SetName(warningText, "Package action risk warning");
+        var warningText = new TextBlock
+        {
+            Text = warning, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        AutomationProperties.SetName(warningText, warning);
+        AutomationProperties.SetHelpText(warningText, warning);
         panel.Children.Add(warningText);
-        var detailsText = new TextBlock { Text = targetDetails, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
-        AutomationProperties.SetName(detailsText, "Exact Android device, user, action and package list");
+        var detailsText = new TextBlock
+        {
+            Text = targetDetails, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        AutomationProperties.SetName(detailsText, targetDetails);
+        AutomationProperties.SetHelpText(detailsText, targetDetails);
         panel.Children.Add(detailsText);
-        var instructionText = new TextBlock { Text = instruction, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+        var instructionText = new TextBlock
+        {
+            Text = instruction, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        AutomationProperties.SetName(instructionText, instruction);
         panel.Children.Add(instructionText);
         var input = new TextBox { MinWidth = 440, Margin = new Thickness(0, 0, 0, 14) };
         AutomationProperties.SetName(input, "Type the exact confirmation text");
@@ -706,7 +721,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         buttons.Children.Add(cancel);
         panel.Children.Add(buttons);
         dialog.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        dialog.Loaded += (_, _) => input.Focus();
+        dialog.Loaded += (_, _) => warningText.Focus();
         return dialog.ShowDialog() == true;
     }
 
