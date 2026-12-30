@@ -224,7 +224,7 @@
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  AutomationProperties.Name="Installed Android app list"
                                  AutomationProperties.AutomationId="PackagesList"
-                                 AutomationProperties.HelpText="One selectable list of Android apps. Use Up and Down arrows to move between apps. Use the User apps and System apps radio buttons above to change category. Ctrl+Tab leaves this section from anywhere in the list. Settings controls whether package IDs are included alongside friendly names.">
+                                 AutomationProperties.HelpText="One selectable list of Android apps. Use Up and Down arrows to move between apps. Use the User apps and System apps radio buttons above to change category. Ctrl+Tab leaves this section from anywhere in the list. Each item announces its friendly app name, with its package ID included only when enabled in Settings.">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="{x:Type ListBoxItem}">
                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
