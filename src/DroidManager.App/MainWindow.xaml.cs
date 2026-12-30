@@ -379,215 +379,335 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task UninstallSelectedUserAppAsync()
     {
-        if (_isUninstallingPackage)
+        await ApplyCheckedPackageActionAsync(AndroidSystemPackageAction.UninstallForUser, requireSingle: true);
+    }
+
+    private async void ManageCheckedPackagesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag }
+            || !Enum.TryParse<AndroidSystemPackageAction>(tag, true, out var action))
         {
+            SetLiveText(PackagesStatusText, "Unknown package action. No command was sent.");
             return;
         }
+        await ApplyCheckedPackageActionAsync(action, requireSingle: false);
+    }
 
+    private async Task ApplyCheckedPackageActionAsync(AndroidSystemPackageAction action, bool requireSingle)
+    {
+        if (_isUninstallingPackage) return;
         if (_isLoadingPackages || _isLoadingPackageDetails || _isLoadingPackagePermissions
             || _isChangingPackagePermission || _isInspectingApkSet || _isBackingUpApkSet)
         {
-            SetLiveText(PackagesStatusText, "Wait for the current device or app operation to finish before uninstalling.");
+            SetLiveText(PackagesStatusText, "Wait for the current device or app operation to finish before changing packages.");
             return;
         }
-
-        var package = GetSelectedPackage();
-        if (package is null)
+        var selectedPackages = GetCheckedPackages();
+        if (selectedPackages.Count == 0)
         {
-            SetLiveText(PackagesStatusText, "No app selected. Select a user-installed app in Installed apps first.");
+            SetLiveText(PackagesStatusText, "No app selected. Check one or more apps in the Installed apps list first.");
             return;
         }
-
-        if (package.IsSystem)
+        if (requireSingle && selectedPackages.Count != 1)
         {
-            SetLiveText(PackagesStatusText, "No change made. System apps are protected; this action only uninstalls user-installed apps.");
+            SetLiveText(PackagesStatusText, $"Exactly one app must be checked for this action. {selectedPackages.Count} apps are currently checked.");
             return;
         }
-
+        if ((action is AndroidSystemPackageAction.Disable or AndroidSystemPackageAction.Enable or AndroidSystemPackageAction.RestoreFromSystemImage)
+            && selectedPackages.Any(package => !package.IsSystem))
+        {
+            SetLiveText(PackagesStatusText, "This action is for system packages only. Switch to System apps and check only system packages.");
+            return;
+        }
+        var hasSystemPackages = selectedPackages.Any(package => package.IsSystem);
+        if (hasSystemPackages && !_settings.AdvancedModeEnabled)
+        {
+            SetLiveText(PackagesStatusText, "System-package changes are disabled. Open Settings, enable Advanced Mode and acknowledge its warning first.");
+            return;
+        }
         if (DevicesList.SelectedItem is not AndroidDevice device || !device.IsAuthorised)
         {
-            SetLiveText(PackagesStatusText, "No authorised device selected. Select the authorised phone that supplied this app inventory.");
+            SetLiveText(PackagesStatusText, "No authorised device is checked. Check the authorised phone that supplied this app inventory.");
             return;
         }
-
         if (string.IsNullOrWhiteSpace(_packageInventorySerial)
-            || !string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal))
+            || !string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal)
+            || _packageInventoryUserId is null)
         {
-            SetLiveText(PackagesStatusText, "The selected phone does not match the app inventory. Reload the installed-app list before uninstalling.");
+            SetLiveText(PackagesStatusText, "The checked phone or Android user does not match the loaded app inventory. Reload installed apps before changing packages.");
             return;
         }
 
         _isUninstallingPackage = true;
-        var wasSectionsEnabled = MainSections.IsEnabled;
-        var wasRefreshEnabled = RefreshDevicesButton.IsEnabled;
-        var wasSettingsEnabled = SettingsButton.IsEnabled;
-        var wasUpdatesEnabled = CheckForUpdatesButton.IsEnabled;
-        var uninstallCommandWasSent = false;
-
+        var sectionsWasEnabled = MainSections.IsEnabled;
+        var refreshWasEnabled = RefreshDevicesButton.IsEnabled;
+        var settingsWasEnabled = SettingsButton.IsEnabled;
+        var updatesWasEnabled = CheckForUpdatesButton.IsEnabled;
         MainSections.IsEnabled = false;
         RefreshDevicesButton.IsEnabled = false;
         SettingsButton.IsEnabled = false;
         CheckForUpdatesButton.IsEnabled = false;
-
+        var commandMayHaveRun = false;
+        var completed = 0;
         try
         {
-            SetLiveText(PackagesStatusText, $"Checking the active Android user and confirming {package.DisplayLabel} is still installed on {device.DisplayModel}…");
-
-            var currentUserResult = await _adb.RunCurrentUserIdAsync(device.Serial);
-            if (!currentUserResult.Success
-                || !AndroidCurrentUserParser.TryParse(currentUserResult.StandardOutput, out var androidUserId))
+            SetLiveText(PackagesStatusText, $"Checking the selected phone, Android user and {selectedPackages.Count} checked package(s)…");
+            var currentUser = await _adb.RunCurrentUserIdAsync(device.Serial);
+            if (!currentUser.Success || !AndroidCurrentUserParser.TryParse(currentUser.StandardOutput, out var androidUserId)
+                || androidUserId != _packageInventoryUserId.Value)
             {
-                var detail = string.IsNullOrWhiteSpace(currentUserResult.StandardError)
-                    ? "Android did not return one unambiguous current-user ID."
-                    : currentUserResult.StandardError.Trim();
-                SetLiveText(PackagesStatusText, $"Uninstall cancelled. Could not safely identify the active Android user. {detail}");
+                SetLiveText(PackagesStatusText, "Package action cancelled. The active Android user changed or could not be verified. Reload the inventory.");
                 return;
             }
 
-            var preflight = await _adb.RunPackagesForUserAsync(
-                device.Serial,
-                includeSystemPackages: false,
-                androidUserId: androidUserId);
-            if (!preflight.Success)
+            var beforeStates = new Dictionary<string, (bool Known, bool Installed, bool Disabled)>(StringComparer.Ordinal);
+            foreach (var package in selectedPackages)
             {
-                var detail = string.IsNullOrWhiteSpace(preflight.StandardError)
-                    ? "Android could not verify the user app inventory."
-                    : preflight.StandardError.Trim();
-                SetLiveText(PackagesStatusText, $"Uninstall cancelled. {detail}");
-                return;
+                var state = await ReadPackageUserStateAsync(device, androidUserId, package, action);
+                var valid = action switch
+                {
+                    AndroidSystemPackageAction.Disable => state.Known && state.Installed && !state.Disabled,
+                    AndroidSystemPackageAction.Enable => state.Known && state.Installed && state.Disabled,
+                    AndroidSystemPackageAction.UninstallForUser => state.Known && state.Installed,
+                    AndroidSystemPackageAction.RestoreFromSystemImage => state.Known && !state.Installed,
+                    _ => false
+                };
+                if (!valid)
+                {
+                    SetLiveText(PackagesStatusText, $"Package action cancelled. The state of {package.PackageName} does not match the requested action. Refresh and review it first.");
+                    return;
+                }
+                beforeStates[package.PackageName] = state;
             }
 
-            var currentPackage = AdbPackagesParser.Parse(preflight.StandardOutput, isSystem: false)
-                .FirstOrDefault(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
-            if (currentPackage is null)
+            var actionDescription = action switch
             {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. Android no longer reports this package as installed for the active user. Refresh the app list.");
-                return;
+                AndroidSystemPackageAction.Disable => "Disable for this Android user",
+                AndroidSystemPackageAction.Enable => "Enable for this Android user",
+                AndroidSystemPackageAction.UninstallForUser => "Uninstall for this Android user",
+                AndroidSystemPackageAction.RestoreFromSystemImage => "Restore existing system package for this Android user",
+                _ => "Change package state"
+            };
+            var targetLines = string.Join(Environment.NewLine, selectedPackages.Select(package =>
+                $"- {package.DisplayLabel} [{package.PackageName}] — {package.PackageType}; {package.PackageStateDisplay}"));
+            var targetDetails = $"Phone: {device.DisplayModel}\nDevice serial: {device.Serial}\nAndroid user: {androidUserId}\nAction: {actionDescription}\nPackages ({selectedPackages.Count}):\n{targetLines}";
+            bool confirmed;
+            if (hasSystemPackages)
+            {
+                var warning = "WARNING — YOU ARE MODIFYING ANDROID SYSTEM SOFTWARE\n\n"
+                    + "Some system packages are essential for startup, the launcher, Settings, calls, permissions, accessibility, connectivity, updates and core services. Disabling or uninstalling an essential package can remove important functions, prevent normal startup or leave the phone unusable.\n\n"
+                    + "Recovery may require a factory reset from Android Recovery (which erases personal data) or reinstalling the manufacturer's firmware. DroidManager cannot guarantee that your device can be recovered.\n\n"
+                    + "These commands are scoped to the Android user shown above. They do not root the phone or delete the protected system-partition copy. Restore uses Package Manager install-existing and only works if the original system package is still present and supported by this Android build. It does not restore private app data.\n\n"
+                    + "Review every package ID, back up important data and continue only if you accept responsibility for this change.";
+                var expected = selectedPackages.Count == 1 ? selectedPackages[0].PackageName : $"APPLY {selectedPackages.Count} PACKAGES";
+                var instruction = selectedPackages.Count == 1
+                    ? "Type the exact package ID shown above to confirm this system-package action."
+                    : $"Type exactly {expected} to confirm this itemised bulk operation. Packages run one at a time; the batch stops at the first unverified result.";
+                confirmed = ShowTypedPackageConfirmation("Confirm Android system-package change", warning, targetDetails, instruction, expected);
             }
-
-            if (package.VersionCode.HasValue && currentPackage.VersionCode.HasValue
-                && package.VersionCode.Value != currentPackage.VersionCode.Value)
+            else if (selectedPackages.Count > 1)
             {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. The app version changed since the inventory was loaded. Refresh and review the app first.");
-                return;
-            }
-
-            var confirmation = MessageBox.Show(
-                this,
-                $"Uninstall {package.DisplayLabel} from this Android user?\n\n"
-                + $"Phone: {device.DisplayModel}\n"
-                + $"Device serial: {device.Serial}\n"
-                + $"Android user: {androidUserId}\n"
-                + $"App: {package.DisplayLabel}\n"
-                + $"Package ID: {package.PackageName}\n\n"
-                + "This removes the app for this Android user and deletes that user's app data. Other Android users are not targeted. "
-                + "DroidManager cannot undo this action. Back up the APK and save any important app data before continuing. "
-                + "An APK backup does not include private app data.",
-                "Confirm uninstall for this Android user",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning,
-                MessageBoxResult.No);
-
-            if (confirmation != MessageBoxResult.Yes)
-            {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. No command was sent and the phone was not changed.");
-                return;
-            }
-
-            // Re-check the selected host-side target and current Android user after the modal prompt.
-            if (DevicesList.SelectedItem is not AndroidDevice stillSelectedDevice
-                || !string.Equals(stillSelectedDevice.Serial, device.Serial, StringComparison.Ordinal)
-                || GetSelectedPackage() is not InstalledPackage stillSelectedPackage
-                || !string.Equals(stillSelectedPackage.PackageName, package.PackageName, StringComparison.Ordinal))
-            {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. The selected phone or app changed during confirmation. No command was sent.");
-                return;
-            }
-
-            var finalUserResult = await _adb.RunCurrentUserIdAsync(device.Serial);
-            if (!finalUserResult.Success
-                || !AndroidCurrentUserParser.TryParse(finalUserResult.StandardOutput, out var finalUserId)
-                || finalUserId != androidUserId)
-            {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. The active Android user changed or could not be verified after confirmation. No uninstall command was sent.");
-                return;
-            }
-
-            var finalInventory = await _adb.RunPackagesForUserAsync(
-                device.Serial,
-                includeSystemPackages: false,
-                androidUserId: androidUserId);
-            if (!finalInventory.Success)
-            {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. Android could not verify the selected app after confirmation. No uninstall command was sent.");
-                return;
-            }
-
-            var finalPackage = AdbPackagesParser.Parse(finalInventory.StandardOutput, isSystem: false)
-                .FirstOrDefault(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
-            if (finalPackage is null
-                || (package.VersionCode.HasValue && finalPackage.VersionCode.HasValue
-                    && package.VersionCode.Value != finalPackage.VersionCode.Value))
-            {
-                SetLiveText(PackagesStatusText, "Uninstall cancelled. The app is no longer present or its version changed after confirmation. No uninstall command was sent.");
-                return;
-            }
-
-            SetLiveText(PackagesStatusText, $"Uninstalling {package.DisplayLabel} for Android user {androidUserId} on {device.DisplayModel}…");
-            uninstallCommandWasSent = true;
-            var uninstallResult = await _adb.RunUninstallPackageForUserAsync(
-                device.Serial,
-                package,
-                androidUserId);
-
-            var output = string.Join(
-                Environment.NewLine,
-                new[] { uninstallResult.StandardOutput.Trim(), uninstallResult.StandardError.Trim() }
-                    .Where(value => value.Length > 0));
-
-            if (!uninstallResult.Success
-                || !uninstallResult.StandardOutput.Contains("Success", StringComparison.OrdinalIgnoreCase))
-            {
-                SetLiveText(
-                    PackagesStatusText,
-                    string.IsNullOrWhiteSpace(output)
-                        ? "Android did not confirm the uninstall. Check the phone before trying again."
-                        : $"Android did not confirm the uninstall: {output}. Check the phone before trying again.");
-                SetLiveText(FooterStatusText, "Uninstall result was not confirmed. Review the phone's installed apps before retrying.");
-                return;
-            }
-
-            PackagesList.SelectedItem = null;
-            ResetPermissionResultsForSelection(null);
-            await LoadInstalledAppsAsync();
-
-            if (string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal))
-            {
-                SetLiveText(PackagesStatusText, $"Android confirmed that {package.DisplayLabel} was uninstalled for user {androidUserId}. The installed-app list has been refreshed.");
-                SetLiveText(FooterStatusText, $"Uninstalled {package.PackageName} for Android user {androidUserId} on device {device.Serial}. No other Android user was targeted.");
+                var expected = $"UNINSTALL {selectedPackages.Count} APPS";
+                confirmed = ShowTypedPackageConfirmation("Confirm bulk app uninstall",
+                    "This removes each checked app for the Android user shown below and deletes that user's app data. APK backups do not include private app data, logins or local databases. The batch stops at the first unverified result.",
+                    targetDetails, $"Type exactly {expected} to confirm this itemised bulk uninstall.", expected);
             }
             else
             {
-                SetLiveText(PackagesStatusText, $"Android confirmed that {package.DisplayLabel} was uninstalled for user {androidUserId}, but DroidManager could not refresh the app list. Refresh it before further changes.");
-                SetLiveText(FooterStatusText, "The uninstall was confirmed, but the refreshed inventory could not be verified.");
+                var package = selectedPackages[0];
+                confirmed = MessageBox.Show(this,
+                    $"Uninstall {package.DisplayLabel} from this Android user?\n\n{targetDetails}\n\nThis removes that user's app data. Other Android users are not targeted. Back up the APK and save important app data first. An APK backup does not include private app data.",
+                    "Confirm uninstall for this Android user", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
             }
+            if (!confirmed)
+            {
+                SetLiveText(PackagesStatusText, "Package action cancelled. No command was sent and the phone was not changed.");
+                return;
+            }
+
+            var checkedAfterPrompt = GetCheckedPackages().Select(package => package.PackageName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            var checkedBeforePrompt = selectedPackages.Select(package => package.PackageName).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            if (DevicesList.SelectedItem is not AndroidDevice deviceAfterPrompt
+                || !string.Equals(deviceAfterPrompt.Serial, device.Serial, StringComparison.Ordinal)
+                || !checkedAfterPrompt.SequenceEqual(checkedBeforePrompt, StringComparer.Ordinal))
+            {
+                SetLiveText(PackagesStatusText, "Package action cancelled. The checked phone or app selection changed during confirmation. No command was sent.");
+                return;
+            }
+            var finalUser = await _adb.RunCurrentUserIdAsync(device.Serial);
+            if (!finalUser.Success || !AndroidCurrentUserParser.TryParse(finalUser.StandardOutput, out var finalUserId)
+                || finalUserId != androidUserId)
+            {
+                SetLiveText(PackagesStatusText, "Package action cancelled. The Android user changed during confirmation. No command was sent.");
+                return;
+            }
+            foreach (var package in selectedPackages)
+            {
+                var state = await ReadPackageUserStateAsync(device, androidUserId, package, action);
+                if (!state.Equals(beforeStates[package.PackageName]))
+                {
+                    SetLiveText(PackagesStatusText, $"Package action cancelled. {package.PackageName} changed after confirmation. No commands were sent.");
+                    return;
+                }
+            }
+
+            foreach (var package in selectedPackages)
+            {
+                var userCheck = await _adb.RunCurrentUserIdAsync(device.Serial);
+                if (!userCheck.Success || !AndroidCurrentUserParser.TryParse(userCheck.StandardOutput, out var activeUser)
+                    || activeUser != androidUserId)
+                {
+                    SetLiveText(PackagesStatusText, $"Batch stopped before {package.PackageName}; the active Android user can no longer be verified. Earlier items may already have changed.");
+                    break;
+                }
+                var before = beforeStates[package.PackageName];
+                var previousState = !before.Installed ? "Not installed for user" : before.Disabled ? "Disabled for user" : "Enabled for user";
+                SetLiveText(PackagesStatusText, $"{actionDescription}: {package.DisplayLabel} ({completed + 1} of {selectedPackages.Count})…");
+                AdbCommandResult commandResult;
+                if (action == AndroidSystemPackageAction.UninstallForUser && !package.IsSystem)
+                    commandResult = await _adb.RunUninstallPackageForUserAsync(device.Serial, package, androidUserId);
+                else
+                {
+                    var freshPackage = package with { IsInstalledForUser = before.Installed, IsDisabledForUser = before.Disabled };
+                    commandResult = await _adb.RunSystemPackageActionForUserAsync(device.Serial, freshPackage, androidUserId, action, _settings.AdvancedModeEnabled);
+                }
+                commandMayHaveRun = true;
+                var output = string.Join(Environment.NewLine, new[] { commandResult.StandardOutput.Trim(), commandResult.StandardError.Trim() }.Where(value => value.Length > 0));
+                if (!commandResult.Success)
+                {
+                    RecordPackageAction(device, androidUserId, action, package, previousState, "Command failed or unconfirmed", false,
+                        string.IsNullOrWhiteSpace(output) ? "ADB command failed." : output);
+                    SetLiveText(PackagesStatusText, $"Batch stopped at {package.PackageName}. Android did not confirm the action. {output} Earlier items may already have changed; refresh and review every item.");
+                    break;
+                }
+
+                var after = await ReadPackageUserStateAsync(device, androidUserId, package, action);
+                var verified = action switch
+                {
+                    AndroidSystemPackageAction.Disable => after.Installed && after.Disabled,
+                    AndroidSystemPackageAction.Enable => after.Installed && !after.Disabled,
+                    AndroidSystemPackageAction.UninstallForUser => !after.Installed,
+                    AndroidSystemPackageAction.RestoreFromSystemImage => after.Installed,
+                    _ => false
+                };
+                var resultingState = !after.Installed ? "Not installed for user" : after.Disabled ? "Disabled for user" : "Enabled for user";
+                RecordPackageAction(device, androidUserId, action, package, previousState, resultingState, verified,
+                    verified ? "Package Manager state was re-read and matched the requested result."
+                        : "The command returned successfully, but the follow-up Package Manager state did not match.");
+                if (!verified)
+                {
+                    SetLiveText(PackagesStatusText, $"Batch stopped after {package.PackageName}. Android did not report the expected state. Earlier items may already have changed; refresh and review every package.");
+                    break;
+                }
+                completed++;
+            }
+
+            foreach (var package in Packages) package.IsChecked = false;
+            PackagesList.SelectedItem = null;
+            ResetPermissionResultsForSelection(null);
+            await LoadInstalledAppsAsync();
+            SetLiveText(PackagesStatusText, completed == selectedPackages.Count
+                ? $"Android confirmed {completed} package action(s) for user {androidUserId}. The inventory has been refreshed."
+                : $"The batch completed {completed} of {selectedPackages.Count} package action(s). Review refreshed package states and local history before trying again.");
+            SetLiveText(FooterStatusText, $"Package actions are recorded locally at {PackageActionHistoryStore.DefaultFilePath}. No root or protected system-partition modification was performed.");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
-            var recovery = uninstallCommandWasSent
-                ? " The uninstall command was sent; check the phone's app list before retrying."
-                : " No uninstall command was sent.";
-            SetLiveText(PackagesStatusText, $"Uninstall did not complete: {ex.Message}.{recovery}");
-            SetLiveText(FooterStatusText, "Review the phone's current app list before retrying.");
+            var recovery = commandMayHaveRun ? " A package command was sent; check the phone's package list before retrying." : " No package command was sent.";
+            SetLiveText(PackagesStatusText, $"Package action did not complete: {ex.Message}.{recovery}");
+            SetLiveText(FooterStatusText, "Review Android's current package state. DroidManager cannot reverse a command Android may already have applied.");
         }
         finally
         {
-            MainSections.IsEnabled = wasSectionsEnabled;
-            RefreshDevicesButton.IsEnabled = wasRefreshEnabled;
-            SettingsButton.IsEnabled = wasSettingsEnabled;
-            CheckForUpdatesButton.IsEnabled = wasUpdatesEnabled;
+            MainSections.IsEnabled = sectionsWasEnabled;
+            RefreshDevicesButton.IsEnabled = refreshWasEnabled;
+            SettingsButton.IsEnabled = settingsWasEnabled;
+            CheckForUpdatesButton.IsEnabled = updatesWasEnabled;
             _isUninstallingPackage = false;
         }
+    }
+
+    private async Task<(bool Known, bool Installed, bool Disabled)> ReadPackageUserStateAsync(
+        AndroidDevice device, int androidUserId, InstalledPackage package, AndroidSystemPackageAction action)
+    {
+        var installedResult = await _adb.RunPackagesForUserAsync(device.Serial, package.IsSystem, androidUserId);
+        if (!installedResult.Success)
+            throw new InvalidOperationException($"Android could not verify {package.PackageName}: {installedResult.StandardError}");
+        var installed = AdbPackagesParser.Parse(installedResult.StandardOutput, package.IsSystem)
+            .Any(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
+        var known = installed;
+        if (package.IsSystem && action == AndroidSystemPackageAction.RestoreFromSystemImage)
+        {
+            var knownResult = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: true, onlyDisabled: false);
+            if (!knownResult.Success)
+                throw new InvalidOperationException($"Android could not check for a system-image copy of {package.PackageName}: {knownResult.StandardError}");
+            known = AdbPackagesParser.Parse(knownResult.StandardOutput, true)
+                .Any(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
+        }
+        var disabled = false;
+        if (package.IsSystem)
+        {
+            var disabledResult = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: false, onlyDisabled: true);
+            if (!disabledResult.Success)
+                throw new InvalidOperationException($"Android could not verify disabled state for {package.PackageName}: {disabledResult.StandardError}");
+            disabled = AdbPackagesParser.Parse(disabledResult.StandardOutput, true)
+                .Any(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
+        }
+        return (known, installed, disabled);
+    }
+
+    private void RecordPackageAction(AndroidDevice device, int androidUserId, AndroidSystemPackageAction action,
+        InstalledPackage package, string previousState, string resultingState, bool success, string detail)
+    {
+        try
+        {
+            var suffix = device.Serial.Length <= 4 ? device.Serial : device.Serial[^4..];
+            PackageActionHistoryStore.Append(new PackageActionHistoryEntry(
+                DateTimeOffset.UtcNow, action.ToString(), device.DisplayModel, suffix, androidUserId,
+                package.DisplayLabel, package.PackageName, previousState, resultingState, success, detail));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            SetLiveText(FooterStatusText, $"Package action history could not be written: {ex.Message}. The Android operation result is reported separately.");
+        }
+    }
+
+    private bool ShowTypedPackageConfirmation(string title, string warning, string targetDetails, string instruction, string expectedText)
+    {
+        var dialog = new Window
+        {
+            Title = title, Owner = this, Width = 700, MinWidth = 560,
+            SizeToContent = SizeToContent.Height, MaxHeight = 760,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize, ShowInTaskbar = false
+        };
+        AutomationProperties.SetName(dialog, title);
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        var warningText = new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        AutomationProperties.SetName(warningText, "Package action risk warning");
+        panel.Children.Add(warningText);
+        var detailsText = new TextBlock { Text = targetDetails, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        AutomationProperties.SetName(detailsText, "Exact Android device, user, action and package list");
+        panel.Children.Add(detailsText);
+        var instructionText = new TextBlock { Text = instruction, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+        panel.Children.Add(instructionText);
+        var input = new TextBox { MinWidth = 440, Margin = new Thickness(0, 0, 0, 14) };
+        AutomationProperties.SetName(input, "Type the exact confirmation text");
+        AutomationProperties.SetHelpText(input, instruction);
+        panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var confirm = new Button { Content = "Confirm package action", MinWidth = 160, IsDefault = true, IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+        AutomationProperties.SetName(confirm, "Confirm Android package action");
+        var cancel = new Button { Content = "Cancel", MinWidth = 100, IsCancel = true };
+        AutomationProperties.SetName(cancel, "Cancel Android package action");
+        input.TextChanged += (_, _) => confirm.IsEnabled = string.Equals(input.Text, expectedText, StringComparison.Ordinal);
+        confirm.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(confirm);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        dialog.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        dialog.Loaded += (_, _) => input.Focus();
+        return dialog.ShowDialog() == true;
     }
 
     private bool TryGetApkBackupTarget(out AndroidDevice? device, out InstalledPackage? package)
@@ -995,90 +1115,91 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async Task LoadInstalledAppsAsync()
     {
-        if (_isLoadingPackages)
-        {
-            return;
-        }
-
+        if (_isLoadingPackages) return;
         if (DevicesList.SelectedItem is not AndroidDevice device)
         {
-            SetLiveText(PackagesStatusText, "No device selected. Open the Devices tab and select one authorised device first.");
-            SetLiveText(FooterStatusText, "Installed apps were not loaded because no device is selected.");
+            SetLiveText(PackagesStatusText, "No device selected. Check one authorised device on the Devices tab first.");
+            SetLiveText(FooterStatusText, "Installed apps were not loaded because no device is checked.");
             return;
         }
-
         if (_isRefreshing)
         {
             SetLiveText(PackagesStatusText, "Wait for the device scan to finish before loading installed apps.");
             return;
         }
-
         if (!device.IsAuthorised)
         {
-            SetLiveText(PackagesStatusText, $"The selected device is {device.State}. Authorise it with USB debugging before loading apps.");
-            SetLiveText(FooterStatusText, "Installed apps were not loaded because the selected device is not authorised.");
+            SetLiveText(PackagesStatusText, $"The checked device is {device.State}. Authorise it with USB debugging before loading apps.");
+            SetLiveText(FooterStatusText, "Installed apps were not loaded because the checked device is not authorised.");
             return;
         }
 
         _isLoadingPackages = true;
         _packageInventorySerial = null;
-        PackageDetailsStatusText.Text = "Load an app inventory and select an app to read version details.";
+        _packageInventoryUserId = null;
+        PackageDetailsStatusText.Text = "Load an app inventory and check an app to read version details.";
         ClearPackageInventory();
         PackageSearchBox.Clear();
-        SetLiveText(PackagesStatusText, $"Reading installed apps from {device.DisplayModel}…");
-        SetLiveText(FooterStatusText, "Running read-only Android package queries for the selected device.");
+        SetLiveText(PackagesStatusText, $"Reading installed apps and per-user package state from {device.DisplayModel}…");
+        SetLiveText(FooterStatusText, "Running read-only, device-pinned Package Manager queries for the active Android user.");
 
         try
         {
-            var userResult = await _adb.RunPackagesAsync(device.Serial, includeSystemPackages: false);
-            if (!userResult.Success)
+            var userResult = await _adb.RunCurrentUserIdAsync(device.Serial);
+            if (!userResult.Success || !AndroidCurrentUserParser.TryParse(userResult.StandardOutput, out var androidUserId))
+                throw new InvalidOperationException("Android did not return one unambiguous active-user ID.");
+
+            var userApps = await _adb.RunPackagesForUserAsync(device.Serial, false, androidUserId);
+            var systemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId);
+            var knownSystemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: true, onlyDisabled: false);
+            var disabledSystemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: false, onlyDisabled: true);
+            foreach (var result in new[] { userApps, systemApps, knownSystemApps, disabledSystemApps })
             {
-                throw new InvalidOperationException(
-                    string.IsNullOrWhiteSpace(userResult.StandardError)
-                        ? "ADB could not read user-installed packages."
-                        : userResult.StandardError);
+                if (!result.Success)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
+                        ? "Android could not return a complete per-user package inventory."
+                        : result.StandardError.Trim());
             }
 
-            var systemResult = await _adb.RunPackagesAsync(device.Serial, includeSystemPackages: true);
-            if (!systemResult.Success)
-            {
-                throw new InvalidOperationException(
-                    string.IsNullOrWhiteSpace(systemResult.StandardError)
-                        ? "ADB could not read system packages."
-                        : systemResult.StandardError);
-            }
-
-            var found = AdbPackagesParser.Parse(userResult.StandardOutput, isSystem: false)
-                .Concat(AdbPackagesParser.Parse(systemResult.StandardOutput, isSystem: true))
+            var installedSystemNames = AdbPackagesParser.Parse(systemApps.StandardOutput, true)
+                .Select(package => package.PackageName).ToHashSet(StringComparer.Ordinal);
+            var disabledSystemNames = AdbPackagesParser.Parse(disabledSystemApps.StandardOutput, true)
+                .Select(package => package.PackageName).ToHashSet(StringComparer.Ordinal);
+            var systemPackages = AdbPackagesParser.Parse(knownSystemApps.StandardOutput, true)
+                .Select(package => package with
+                {
+                    IsInstalledForUser = installedSystemNames.Contains(package.PackageName),
+                    IsDisabledForUser = disabledSystemNames.Contains(package.PackageName)
+                });
+            var found = AdbPackagesParser.Parse(userApps.StandardOutput, false)
+                .Concat(systemPackages)
+                .GroupBy(package => package.PackageName, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .OrderBy(package => package.PackageName, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(package => package.IsSystem)
                 .ToArray();
 
-            foreach (var package in found)
-            {
-                Packages.Add(package);
-            }
-
+            foreach (var package in found) Packages.Add(package);
             _packageInventorySerial = device.Serial;
+            _packageInventoryUserId = androidUserId;
             var userCount = found.Count(package => !package.IsSystem);
             var systemCount = found.Length - userCount;
+            var notInstalled = found.Count(package => package.IsSystem && !package.IsInstalledForUser);
+            var disabled = found.Count(package => package.IsSystem && package.IsDisabledForUser);
             UpdatePackageSearchSummary();
             SetLiveText(PackagesStatusText,
-                $"Loaded {found.Length} packages: {userCount} user apps and {systemCount} system apps from {device.DisplayModel}.");
+                $"Loaded {found.Length} package entries for Android user {androidUserId}: {userCount} user apps and {systemCount} system packages. {disabled} system packages are disabled and {notInstalled} are not installed for this user.");
             SetLiveText(FooterStatusText,
-                $"Read-only package scan complete for {device.Serial}. No apps were installed, removed, disabled or changed.");
+                $"Package inventory is tied to {device.Serial}, Android user {androidUserId}. System restore entries come from Package Manager's known system-package list; restore is not guaranteed.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
             _packageInventorySerial = null;
-                ClearPackageInventory();
+            _packageInventoryUserId = null;
+            ClearPackageInventory();
             SetLiveText(PackagesStatusText, $"Could not load installed apps: {ex.Message}");
             SetLiveText(FooterStatusText, "Package scan failed. No changes were made to the Android device.");
         }
-        finally
-        {
-            _isLoadingPackages = false;
-        }
+        finally { _isLoadingPackages = false; }
     }
 
     private async Task LoadSelectedPackageDetailsAsync()
