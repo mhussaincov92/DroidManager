@@ -1166,9 +1166,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             var userApps = await _adb.RunPackagesForUserAsync(device.Serial, false, androidUserId);
             var systemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId);
+            var disabledUserApps = await _adb.RunPackagesForUserAsync(device.Serial, false, androidUserId, includeUninstalled: false, onlyDisabled: true);
             var knownSystemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: true, onlyDisabled: false);
             var disabledSystemApps = await _adb.RunPackagesForUserAsync(device.Serial, true, androidUserId, includeUninstalled: false, onlyDisabled: true);
-            foreach (var result in new[] { userApps, systemApps, knownSystemApps, disabledSystemApps })
+            foreach (var result in new[] { userApps, systemApps, disabledUserApps, knownSystemApps, disabledSystemApps })
             {
                 if (!result.Success)
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
@@ -1178,15 +1179,19 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             var installedSystemNames = AdbPackagesParser.Parse(systemApps.StandardOutput, true)
                 .Select(package => package.PackageName).ToHashSet(StringComparer.Ordinal);
+            var disabledUserNames = AdbPackagesParser.Parse(disabledUserApps.StandardOutput, false)
+                .Select(package => package.PackageName).ToHashSet(StringComparer.Ordinal);
             var disabledSystemNames = AdbPackagesParser.Parse(disabledSystemApps.StandardOutput, true)
                 .Select(package => package.PackageName).ToHashSet(StringComparer.Ordinal);
+            var userPackages = AdbPackagesParser.Parse(userApps.StandardOutput, false)
+                .Select(package => package with { IsDisabledForUser = disabledUserNames.Contains(package.PackageName) });
             var systemPackages = AdbPackagesParser.Parse(knownSystemApps.StandardOutput, true)
                 .Select(package => package with
                 {
                     IsInstalledForUser = installedSystemNames.Contains(package.PackageName),
                     IsDisabledForUser = disabledSystemNames.Contains(package.PackageName)
                 });
-            var found = AdbPackagesParser.Parse(userApps.StandardOutput, false)
+            var found = userPackages
                 .Concat(systemPackages)
                 .GroupBy(package => package.PackageName, StringComparer.Ordinal)
                 .Select(group => group.First())
