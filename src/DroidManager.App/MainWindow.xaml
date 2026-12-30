@@ -106,7 +106,7 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              AutomationProperties.Name="Connected Android device list"
                              AutomationProperties.AutomationId="ConnectedDevicesList"
-                             AutomationProperties.HelpText="Read-only list of Android devices detected by ADB. Use Up and Down arrows to review one device at a time and select one authorised device before loading installed apps.">
+                             AutomationProperties.HelpText="Checkbox-style single active-device choice. Checking one phone clears the previous phone. Use Up and Down arrows to review one device at a time. Select one authorised device before loading installed apps.">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="{x:Type ListBoxItem}">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
@@ -118,6 +118,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,2">
+                                    <CheckBox Content="Use this device" IsChecked="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected, Mode=TwoWay}" Focusable="True" IsTabStop="True"
+                                              AutomationProperties.Name="{Binding AccessibleSummary}" AutomationProperties.HelpText="Checked means this is the single active Android device. Checking another device automatically clears the previous choice." Margin="0,0,0,4" />
                                     <TextBlock Text="{Binding DisplayModel}" FontSize="15" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding ConnectionStateDisplay}" Margin="0,2,0,0" />
                                     <TextBlock Text="{Binding AccessibleHelpText}" Margin="0,2,0,0" TextWrapping="Wrap" />
@@ -153,15 +155,29 @@
                                     AutomationProperties.HelpText="Select an app in the visible installed-app list first. Reads version details for that app only; it does not change the phone." />
                         </StackPanel>
                         <Button x:Name="UninstallSelectedUserAppButton"
-                                Content="Uninstall selected user app"
+                                Content="Uninstall one checked app for this Android user"
                                 Margin="0,8,0,0"
                                 HorizontalAlignment="Left"
                                 Click="UninstallSelectedUserAppButton_Click"
                                 Focusable="True"
                                 IsTabStop="True"
-                                AutomationProperties.Name="Uninstall selected user app for the current Android user"
+                                AutomationProperties.Name="Uninstall one checked app for the current Android user"
                                 AutomationProperties.AutomationId="UninstallSelectedUserAppButton"
-                                AutomationProperties.HelpText="Only user-installed apps are eligible; system apps are protected. Names the exact phone, Android user and app for confirmation, then rechecks the target. Uninstalling removes that user's app data. Back up the APK and any important data first." />
+                                AutomationProperties.HelpText="Check exactly one app in the list first. User apps can be uninstalled normally; system apps require Advanced Mode and a separate typed package-ID confirmation. The command is scoped to this Android user and removes that user's app data." />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="DisableCheckedSystemPackagesButton" Content="Disable checked system apps" Tag="Disable" Click="ManageCheckedPackagesButton_Click" Margin="0,0,8,6"
+                                    AutomationProperties.Name="Disable checked Android system apps" AutomationProperties.AutomationId="DisableCheckedSystemPackagesButton"
+                                    AutomationProperties.HelpText="Advanced Mode required. Disables each checked system package for this Android user only. Every target is itemised and confirmed." />
+                            <Button x:Name="EnableCheckedSystemPackagesButton" Content="Enable checked system apps" Tag="Enable" Click="ManageCheckedPackagesButton_Click" Margin="0,0,8,6"
+                                    AutomationProperties.Name="Enable checked Android system apps" AutomationProperties.AutomationId="EnableCheckedSystemPackagesButton"
+                                    AutomationProperties.HelpText="Advanced Mode required. Re-enables checked system packages reported disabled for this Android user." />
+                            <Button x:Name="UninstallCheckedPackagesButton" Content="Uninstall all checked apps for this user" Tag="UninstallForUser" Click="ManageCheckedPackagesButton_Click" Margin="0,0,8,6"
+                                    AutomationProperties.Name="Uninstall all checked Android apps for this user" AutomationProperties.AutomationId="UninstallCheckedPackagesButton"
+                                    AutomationProperties.HelpText="Bulk action. Lists every checked package and requires typed confirmation. System packages also require Advanced Mode. Deletes app data for this Android user." />
+                            <Button x:Name="RestoreCheckedSystemPackagesButton" Content="Restore checked system apps from device" Tag="RestoreFromSystemImage" Click="ManageCheckedPackagesButton_Click" Margin="0,0,8,6"
+                                    AutomationProperties.Name="Restore checked Android system apps from the device system image" AutomationProperties.AutomationId="RestoreCheckedSystemPackagesButton"
+                                    AutomationProperties.HelpText="Advanced Mode required. Attempts Package Manager install-existing for this Android user. Works only when Android still has the system package and supports the command; no APK is downloaded and the protected system partition is not modified." />
+                        </WrapPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0">
                             <TextBlock Text="Search packages"
                                        VerticalAlignment="Center"
@@ -174,12 +190,10 @@
                                      AutomationProperties.AutomationId="PackageSearchBox"
                                      AutomationProperties.HelpText="Filters the selected app category by friendly name, exact package ID or Android UID. Leave blank to show every app in that category." />
                         </StackPanel>
-                        <TextBlock x:Name="PackageSearchResultsText"
-                                   Text="Search filters the selected category by friendly name, package ID or Android UID."
-                                   Margin="0,4,0,0"
-                                   TextWrapping="Wrap"
-                                   AutomationProperties.Name="Package search results summary"
-                                   AutomationProperties.AutomationId="PackageSearchResults" />
+                        <TextBlock x:Name="PackageSearchResultsText" Text="Search filters the selected category by friendly name, package ID or Android UID."
+                                   Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.Name="Package search results summary" AutomationProperties.AutomationId="PackageSearchResults" />
+                        <TextBlock x:Name="PackageSelectionSummaryText" Text="No apps checked. Use Space on an app checkbox to select it; several apps can be checked for a bulk action."
+                                   Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.Name="Checked Android app selection summary" AutomationProperties.AutomationId="PackageSelectionSummary" />
                         <TextBlock Text="Use the User apps and System apps radio buttons to choose the list. Ctrl+Tab leaves Installed apps even when focus is inside the app list."
                                    Margin="0,4,0,0"
                                    TextWrapping="Wrap"
@@ -240,7 +254,7 @@
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  AutomationProperties.Name="Installed Android app list"
                                  AutomationProperties.AutomationId="PackagesList"
-                                 AutomationProperties.HelpText="One selectable list of Android apps. Use Up and Down arrows to move between apps. Use the User apps and System apps radio buttons above to change category. Ctrl+Tab leaves this section from anywhere in the list. Each item announces its friendly app name, with its package ID included only when enabled in Settings.">
+                                 AutomationProperties.HelpText="Each app has its own checkbox. Use Up and Down arrows to move between apps and Space to check or uncheck an app; multiple apps can be checked for a bulk action. Use the User apps and System apps radio buttons above to change category. Changing category or search clears hidden checks so actions apply only to visible checked apps. Ctrl+Tab leaves this section from anywhere in the list. Each item announces its friendly name and package state; package ID display follows Settings.">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="{x:Type ListBoxItem}">
                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleSummary}" />
@@ -258,6 +272,20 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="0,2">
+                                        <CheckBox Content="Select app" IsThreeState="False" IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Checked="PackageCheckBox_Changed" Unchecked="PackageCheckBox_Changed" Focusable="True" IsTabStop="True">
+                                            <CheckBox.Style>
+                                                <Style TargetType="{x:Type CheckBox}">
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleCheckboxName}" />
+                                                    <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpText}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.ShowPackageIdsInInstalledApps, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Value="False">
+                                                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleCheckboxNameWithoutPackageId}" />
+                                                            <Setter Property="AutomationProperties.HelpText" Value="{Binding AccessibleHelpTextWithoutPackageId}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </CheckBox.Style>
+                                        </CheckBox>
                                         <TextBlock Text="{Binding DisplayLabel}"
                                                    FontSize="15"
                                                    FontWeight="SemiBold"
@@ -266,8 +294,8 @@
                                                    Margin="0,2,0,0"
                                                    TextWrapping="Wrap"
                                                    Visibility="{Binding DataContext.ShowPackageIdsInInstalledApps, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                        <TextBlock Text="{Binding NameSourceDisplay}"
-                                                   Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding NameSourceDisplay}" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding PackageStateDisplay}" Margin="0,2,0,0" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
