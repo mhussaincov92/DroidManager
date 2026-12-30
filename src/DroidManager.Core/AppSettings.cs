@@ -12,6 +12,9 @@ public sealed record AppSettings
     /// earlier builds that do not yet have a settings file.
     /// </summary>
     public bool ShowPackageIdsInInstalledApps { get; init; } = true;
+
+    /// <summary>Advanced system-package management is opt-in and disabled by default.</summary>
+    public bool AdvancedModeEnabled { get; init; }
 }
 
 /// <summary>
