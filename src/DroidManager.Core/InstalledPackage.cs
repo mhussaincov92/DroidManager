@@ -15,6 +15,15 @@ public sealed record InstalledPackage(
 {
     public string PackageType => IsSystem ? "System app" : "User app";
 
+    public bool IsInstalledForUser { get; init; } = true;
+    public bool IsDisabledForUser { get; init; }
+    public bool IsChecked { get; set; }
+    public string PackageStateDisplay => !IsInstalledForUser
+        ? "Not installed for this Android user; a system copy may be restorable"
+        : IsDisabledForUser ? "Disabled for this Android user" : "Enabled for this Android user";
+    public string AccessibleCheckboxName => $"Select {DisplayLabel}. {PackageType}. {PackageStateDisplay}. Package ID {PackageName}.";
+    public string AccessibleCheckboxNameWithoutPackageId => $"Select {DisplayLabel}. {PackageType}. {PackageStateDisplay}.";
+
     /// <summary>
     /// Prefer Android's plain-text application label. If Android only supplies
     /// a resource ID, use a bundled exact-match offline catalogue name or a clearly marked
@@ -36,12 +45,12 @@ public sealed record InstalledPackage(
     /// Short, useful name for UI Automation and screen-reader list-item announcements
     /// when package identifiers are enabled in Settings.
     /// </summary>
-    public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. Package ID {PackageName}.";
+    public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. {PackageStateDisplay}. Package ID {PackageName}.";
 
     /// <summary>
     /// Short row name for the preference that hides package identifiers.
     /// </summary>
-    public string AccessibleSummaryWithoutPackageId => $"{DisplayLabel}. {PackageType}.";
+    public string AccessibleSummaryWithoutPackageId => $"{DisplayLabel}. {PackageType}. {PackageStateDisplay}.";
 
     public string AccessibleHelpText =>
         !string.IsNullOrWhiteSpace(AppLabel)
