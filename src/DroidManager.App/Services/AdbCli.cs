@@ -43,24 +43,47 @@ internal sealed class AdbCli
         string serial,
         bool includeSystemPackages,
         int androidUserId,
+        CancellationToken cancellationToken = default) =>
+        RunPackagesForUserAsync(serial, includeSystemPackages, androidUserId,
+            includeUninstalled: false, onlyDisabled: false, cancellationToken);
+
+    public Task<AdbCommandResult> RunPackagesForUserAsync(
+        string serial,
+        bool includeSystemPackages,
+        int androidUserId,
+        bool includeUninstalled,
+        bool onlyDisabled,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(serial))
-        {
             throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
-        }
-
         if (androidUserId < 0)
-        {
             throw new ArgumentOutOfRangeException(nameof(androidUserId), "Android user ID cannot be negative.");
-        }
+        if (includeUninstalled && onlyDisabled)
+            throw new ArgumentException("A Package Manager query cannot request both uninstalled and disabled-only package sets.");
 
         var packageFilter = includeSystemPackages ? "-s" : "-3";
-        return RunAsync(
-            ["-s", serial, "shell", "pm", "list", "packages", packageFilter, "--user",
-             androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-             "-f", "-U", "--show-versioncode", "-i"],
-            cancellationToken);
+        var arguments = new List<string> { "-s", serial, "shell", "pm", "list", "packages" };
+        if (includeUninstalled) arguments.Add("-u");
+        if (onlyDisabled) arguments.Add("-d");
+        arguments.Add(packageFilter);
+        arguments.Add("--user");
+        arguments.Add(androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        arguments.AddRange(["-f", "-U", "--show-versioncode", "-i"]);
+        return RunAsync(arguments, cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunSystemPackageActionForUserAsync(
+        string serial,
+        InstalledPackage package,
+        int androidUserId,
+        AndroidSystemPackageAction action,
+        bool advancedModeEnabled,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = AndroidSystemPackageActionCommandBuilder.Build(
+            serial, package, androidUserId, action, advancedModeEnabled);
+        return RunAsync(arguments, cancellationToken, TimeSpan.FromMinutes(2));
     }
 
     public Task<AdbCommandResult> RunUninstallPackageForUserAsync(
