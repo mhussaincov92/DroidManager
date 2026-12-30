@@ -687,25 +687,34 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
         AutomationProperties.SetName(dialog, title);
         var panel = new StackPanel { Margin = new Thickness(18) };
-        var warningText = new TextBlock
+        var warningText = new TextBox
         {
-            Text = warning, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Text = warning, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
+            Focusable = true, IsTabStop = true, MaxHeight = 220,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 12)
         };
         AutomationProperties.SetName(warningText, warning);
         AutomationProperties.SetHelpText(warningText, warning);
         panel.Children.Add(warningText);
-        var detailsText = new TextBlock
+        var detailsText = new TextBox
         {
-            Text = targetDetails, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Text = targetDetails, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
+            Focusable = true, IsTabStop = true, MaxHeight = 180,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 12)
         };
         AutomationProperties.SetName(detailsText, targetDetails);
         AutomationProperties.SetHelpText(detailsText, targetDetails);
         panel.Children.Add(detailsText);
-        var instructionText = new TextBlock
+        var instructionText = new TextBox
         {
-            Text = instruction, TextWrapping = TextWrapping.Wrap, Focusable = true, IsTabStop = true,
+            Text = instruction, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
+            Focusable = true, IsTabStop = true, MaxHeight = 80,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 6)
         };
         AutomationProperties.SetName(instructionText, instruction);
