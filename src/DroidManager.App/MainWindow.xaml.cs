@@ -691,7 +691,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var warningText = new TextBox
         {
             Text = warning, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
-            Focusable = true, IsTabStop = true, MaxHeight = 220,
+            Focusable = true, IsTabStop = true, MinHeight = 130, MaxHeight = 220,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 12)
@@ -702,7 +702,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var detailsText = new TextBox
         {
             Text = targetDetails, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
-            Focusable = true, IsTabStop = true, MaxHeight = 180,
+            Focusable = true, IsTabStop = true, MinHeight = 90, MaxHeight = 180,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 12)
@@ -713,7 +713,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var instructionText = new TextBox
         {
             Text = instruction, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
-            Focusable = true, IsTabStop = true, MaxHeight = 80,
+            Focusable = true, IsTabStop = true, MinHeight = 52, MaxHeight = 80,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Margin = new Thickness(0, 0, 0, 6)
