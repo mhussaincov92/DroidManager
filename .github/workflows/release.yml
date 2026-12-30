@@ -65,12 +65,18 @@ jobs:
           RID: ${{ matrix.rid }}
         run: |
           $releaseVersion = $env:GITHUB_REF_NAME -replace '^v', ''
-          dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime $env:RID --self-contained true "-p:Version=$releaseVersion" --output ".\publish\$env:RID"
+          dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime $env:RID --self-contained true "-p:Version=$releaseVersion" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded --output ".\publish\$env:RID"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $exe = ".\publish\$env:RID\DroidManager.exe"
+          if (!(Test-Path $exe)) { throw "The single-file publish did not produce DroidManager.exe for $env:RID." }
+          $expectedExe = (Get-Item $exe).FullName
+          $unexpected = @(Get-ChildItem ".\publish\$env:RID" -File -Recurse | Where-Object FullName -ne $expectedExe)
+          if ($unexpected.Count -gt 0) { throw "Unexpected sidecar files were produced: $($unexpected.Name -join ', ')" }
 
           New-Item -ItemType Directory -Force -Path .\release-assets | Out-Null
           $archive = ".\release-assets\DroidManager-$env:RID.zip"
-          Compress-Archive -Path ".\publish\$env:RID\*" -DestinationPath $archive -CompressionLevel Optimal
+          Compress-Archive -Path $exe -DestinationPath $archive -CompressionLevel Optimal
           Write-Host "Created $archive"
 
       - name: Upload release package

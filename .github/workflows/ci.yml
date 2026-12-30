@@ -74,13 +74,25 @@ jobs:
       - name: Restore application
         run: dotnet restore .\src\DroidManager.App\DroidManager.App.csproj
 
-      - name: Publish architecture-specific preview
-        run: dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime ${{ matrix.rid }} --self-contained true --output .\artifacts\${{ matrix.rid }}
+      - name: Publish one-file portable preview
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          dotnet publish .\src\DroidManager.App\DroidManager.App.csproj --configuration Release --runtime $env:RID --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded --output ".\artifacts\$env:RID"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $exe = ".\artifacts\$env:RID\DroidManager.exe"
+          if (!(Test-Path $exe)) { throw "The single-file publish did not produce DroidManager.exe for $env:RID." }
+          $expectedExe = (Get-Item $exe).FullName
+          $unexpected = @(Get-ChildItem ".\artifacts\$env:RID" -File -Recurse | Where-Object FullName -ne $expectedExe)
+          if ($unexpected.Count -gt 0) { throw "Unexpected sidecar files were produced: $($unexpected.Name -join ', ')" }
+          Write-Host "Verified one portable file: $exe"
 
       - name: Upload preview build
         uses: actions/upload-artifact@v4
         with:
           name: droidmanager-preview-${{ matrix.rid }}
-          path: .\artifacts\${{ matrix.rid }}\
+          path: .\artifacts\${{ matrix.rid }}\DroidManager.exe
           if-no-files-found: error
           retention-days: 7

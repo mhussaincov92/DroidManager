@@ -152,6 +152,16 @@
                                     AutomationProperties.AutomationId="LoadSelectedPackageDetailsButton"
                                     AutomationProperties.HelpText="Select an app in the visible installed-app list first. Reads version details for that app only; it does not change the phone." />
                         </StackPanel>
+                        <Button x:Name="UninstallSelectedUserAppButton"
+                                Content="Uninstall selected user app"
+                                Margin="0,8,0,0"
+                                HorizontalAlignment="Left"
+                                Click="UninstallSelectedUserAppButton_Click"
+                                Focusable="True"
+                                IsTabStop="True"
+                                AutomationProperties.Name="Uninstall selected user app for the current Android user"
+                                AutomationProperties.AutomationId="UninstallSelectedUserAppButton"
+                                AutomationProperties.HelpText="Only user-installed apps are eligible; system apps are protected. Names the exact phone, Android user and app for confirmation, then rechecks the target. Uninstalling removes that user's app data. Back up the APK and any important data first." />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0">
                             <TextBlock Text="Search packages"
                                        VerticalAlignment="Center"

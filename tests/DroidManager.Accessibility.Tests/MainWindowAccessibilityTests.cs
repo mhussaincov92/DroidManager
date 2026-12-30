@@ -77,6 +77,18 @@ public sealed class MainWindowAccessibilityTests
         Assert.True(loadAppsButton.Current.IsKeyboardFocusable);
         Assert.False(string.IsNullOrWhiteSpace(loadAppsButton.Current.HelpText));
 
+        var uninstallButton = FindByName(window, "Uninstall selected user app for the current Android user");
+        Assert.Equal(ControlType.Button, uninstallButton.Current.ControlType);
+        Assert.True(uninstallButton.Current.IsKeyboardFocusable);
+        Assert.False(string.IsNullOrWhiteSpace(uninstallButton.Current.HelpText));
+        Assert.Contains("user-installed apps", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("system apps are protected", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("data", uninstallButton.Current.HelpText, StringComparison.OrdinalIgnoreCase);
+        ((InvokePattern)uninstallButton.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Assert.True(
+            WaitForText(window, "InstalledAppsStatus", "No app selected"),
+            "The uninstall action must explain how to select a user-installed app when none is selected.");
+
         var loadDetailsButton = FindByName(window, "Read details for the selected Android app");
         Assert.Equal(ControlType.Button, loadDetailsButton.Current.ControlType);
         Assert.True(loadDetailsButton.Current.IsKeyboardFocusable);

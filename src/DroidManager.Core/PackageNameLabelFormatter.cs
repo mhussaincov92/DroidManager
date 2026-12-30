@@ -4,7 +4,7 @@ namespace DroidManager.Core;
 
 /// <summary>
 /// Supplies a readable label when Android does not return a plain-text
-/// application label. Exact package mappings are curated known names;
+/// application label. Exact package mappings come from a bundled offline catalogue;
 /// all other labels are explicitly package-ID-derived rather than guessed
 /// to be an application's official name.
 /// </summary>

@@ -70,11 +70,11 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 - [ ] Add a separate DroidManager risk overlay and a protected-package baseline.
 - [ ] Cache downloaded data locally; manual refresh; no mandatory account or cloud service.
 
-## P5 — Reversible package management
+## P5 — Cautious package management
 
 - [ ] Record package state before every change.
 - [ ] Disable first where appropriate; show the exact effect and undo path.
-- [ ] Uninstall-for-user only after explicit confirmation and backup reminder.
+- [x] Uninstall a user-installed app for the active Android user only, after fresh preflight, exact-target confirmation and a backup reminder. System apps remain protected.
 - [ ] Restore system packages using `install-existing` where possible.
 - [ ] Keep an audit log and exportable change plan.
 - [ ] Never automatically act on a recommendation.

@@ -161,6 +161,7 @@
     "org.lineageos.recorder": "Recorder",
     "org.lineageos.etar": "Calendar",
     "org.lineageos.eleven": "Music",
-    "org.lineageos.snap": "Camera"
+    "org.lineageos.snap": "Camera",
+    "com.google.android.safetycore": "Safety Core"
   }
 }

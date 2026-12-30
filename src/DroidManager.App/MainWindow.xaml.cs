@@ -20,6 +20,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _isRefreshing;
     private bool _isCheckingForUpdates;
     private bool _isLoadingPackages;
+    private bool _isUninstallingPackage;
     private bool _isLoadingPackageDetails;
     private bool _isLoadingPackagePermissions;
     private bool _isChangingPackagePermission;
@@ -251,6 +252,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         await LoadSelectedPackageDetailsAsync();
     }
 
+    private async void UninstallSelectedUserAppButton_Click(object sender, RoutedEventArgs e)
+    {
+        await UninstallSelectedUserAppAsync();
+    }
+
     private async void LoadPackagePermissionsButton_Click(object sender, RoutedEventArgs e)
     {
         await LoadSelectedPackagePermissionsAsync();
@@ -334,6 +340,219 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private InstalledPackage? GetSelectedPackage() =>
         PackagesList.SelectedItem as InstalledPackage;
+
+    private async Task UninstallSelectedUserAppAsync()
+    {
+        if (_isUninstallingPackage)
+        {
+            return;
+        }
+
+        if (_isLoadingPackages || _isLoadingPackageDetails || _isLoadingPackagePermissions
+            || _isChangingPackagePermission || _isInspectingApkSet || _isBackingUpApkSet)
+        {
+            SetLiveText(PackagesStatusText, "Wait for the current device or app operation to finish before uninstalling.");
+            return;
+        }
+
+        var package = GetSelectedPackage();
+        if (package is null)
+        {
+            SetLiveText(PackagesStatusText, "No app selected. Select a user-installed app in Installed apps first.");
+            return;
+        }
+
+        if (package.IsSystem)
+        {
+            SetLiveText(PackagesStatusText, "No change made. System apps are protected; this action only uninstalls user-installed apps.");
+            return;
+        }
+
+        if (DevicesList.SelectedItem is not AndroidDevice device || !device.IsAuthorised)
+        {
+            SetLiveText(PackagesStatusText, "No authorised device selected. Select the authorised phone that supplied this app inventory.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_packageInventorySerial)
+            || !string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal))
+        {
+            SetLiveText(PackagesStatusText, "The selected phone does not match the app inventory. Reload the installed-app list before uninstalling.");
+            return;
+        }
+
+        _isUninstallingPackage = true;
+        var wasSectionsEnabled = MainSections.IsEnabled;
+        var wasRefreshEnabled = RefreshDevicesButton.IsEnabled;
+        var wasSettingsEnabled = SettingsButton.IsEnabled;
+        var wasUpdatesEnabled = CheckForUpdatesButton.IsEnabled;
+        var uninstallCommandWasSent = false;
+
+        MainSections.IsEnabled = false;
+        RefreshDevicesButton.IsEnabled = false;
+        SettingsButton.IsEnabled = false;
+        CheckForUpdatesButton.IsEnabled = false;
+
+        try
+        {
+            SetLiveText(PackagesStatusText, $"Checking the active Android user and confirming {package.DisplayLabel} is still installed on {device.DisplayModel}…");
+
+            var currentUserResult = await _adb.RunCurrentUserIdAsync(device.Serial);
+            if (!currentUserResult.Success
+                || !AndroidCurrentUserParser.TryParse(currentUserResult.StandardOutput, out var androidUserId))
+            {
+                var detail = string.IsNullOrWhiteSpace(currentUserResult.StandardError)
+                    ? "Android did not return one unambiguous current-user ID."
+                    : currentUserResult.StandardError.Trim();
+                SetLiveText(PackagesStatusText, $"Uninstall cancelled. Could not safely identify the active Android user. {detail}");
+                return;
+            }
+
+            var preflight = await _adb.RunPackagesForUserAsync(
+                device.Serial,
+                includeSystemPackages: false,
+                androidUserId: androidUserId);
+            if (!preflight.Success)
+            {
+                var detail = string.IsNullOrWhiteSpace(preflight.StandardError)
+                    ? "Android could not verify the user app inventory."
+                    : preflight.StandardError.Trim();
+                SetLiveText(PackagesStatusText, $"Uninstall cancelled. {detail}");
+                return;
+            }
+
+            var currentPackage = AdbPackagesParser.Parse(preflight.StandardOutput, isSystem: false)
+                .FirstOrDefault(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
+            if (currentPackage is null)
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. Android no longer reports this package as installed for the active user. Refresh the app list.");
+                return;
+            }
+
+            if (package.VersionCode.HasValue && currentPackage.VersionCode.HasValue
+                && package.VersionCode.Value != currentPackage.VersionCode.Value)
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. The app version changed since the inventory was loaded. Refresh and review the app first.");
+                return;
+            }
+
+            var confirmation = MessageBox.Show(
+                this,
+                $"Uninstall {package.DisplayLabel} from this Android user?\n\n"
+                + $"Phone: {device.DisplayModel}\n"
+                + $"Device serial: {device.Serial}\n"
+                + $"Android user: {androidUserId}\n"
+                + $"App: {package.DisplayLabel}\n"
+                + $"Package ID: {package.PackageName}\n\n"
+                + "This removes the app for this Android user and deletes that user's app data. Other Android users are not targeted. "
+                + "DroidManager cannot undo this action. Back up the APK and save any important app data before continuing. "
+                + "An APK backup does not include private app data.",
+                "Confirm uninstall for this Android user",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+            if (confirmation != MessageBoxResult.Yes)
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. No command was sent and the phone was not changed.");
+                return;
+            }
+
+            // Re-check the selected host-side target and current Android user after the modal prompt.
+            if (DevicesList.SelectedItem is not AndroidDevice stillSelectedDevice
+                || !string.Equals(stillSelectedDevice.Serial, device.Serial, StringComparison.Ordinal)
+                || GetSelectedPackage() is not InstalledPackage stillSelectedPackage
+                || !string.Equals(stillSelectedPackage.PackageName, package.PackageName, StringComparison.Ordinal))
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. The selected phone or app changed during confirmation. No command was sent.");
+                return;
+            }
+
+            var finalUserResult = await _adb.RunCurrentUserIdAsync(device.Serial);
+            if (!finalUserResult.Success
+                || !AndroidCurrentUserParser.TryParse(finalUserResult.StandardOutput, out var finalUserId)
+                || finalUserId != androidUserId)
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. The active Android user changed or could not be verified after confirmation. No uninstall command was sent.");
+                return;
+            }
+
+            var finalInventory = await _adb.RunPackagesForUserAsync(
+                device.Serial,
+                includeSystemPackages: false,
+                androidUserId: androidUserId);
+            if (!finalInventory.Success)
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. Android could not verify the selected app after confirmation. No uninstall command was sent.");
+                return;
+            }
+
+            var finalPackage = AdbPackagesParser.Parse(finalInventory.StandardOutput, isSystem: false)
+                .FirstOrDefault(item => string.Equals(item.PackageName, package.PackageName, StringComparison.Ordinal));
+            if (finalPackage is null
+                || (package.VersionCode.HasValue && finalPackage.VersionCode.HasValue
+                    && package.VersionCode.Value != finalPackage.VersionCode.Value))
+            {
+                SetLiveText(PackagesStatusText, "Uninstall cancelled. The app is no longer present or its version changed after confirmation. No uninstall command was sent.");
+                return;
+            }
+
+            SetLiveText(PackagesStatusText, $"Uninstalling {package.DisplayLabel} for Android user {androidUserId} on {device.DisplayModel}…");
+            uninstallCommandWasSent = true;
+            var uninstallResult = await _adb.RunUninstallPackageForUserAsync(
+                device.Serial,
+                package,
+                androidUserId);
+
+            var output = string.Join(
+                Environment.NewLine,
+                new[] { uninstallResult.StandardOutput.Trim(), uninstallResult.StandardError.Trim() }
+                    .Where(value => value.Length > 0));
+
+            if (!uninstallResult.Success
+                || !uninstallResult.StandardOutput.Contains("Success", StringComparison.OrdinalIgnoreCase))
+            {
+                SetLiveText(
+                    PackagesStatusText,
+                    string.IsNullOrWhiteSpace(output)
+                        ? "Android did not confirm the uninstall. Check the phone before trying again."
+                        : $"Android did not confirm the uninstall: {output}. Check the phone before trying again.");
+                SetLiveText(FooterStatusText, "Uninstall result was not confirmed. Review the phone's installed apps before retrying.");
+                return;
+            }
+
+            PackagesList.SelectedItem = null;
+            ResetPermissionResultsForSelection(null);
+            await LoadInstalledAppsAsync();
+
+            if (string.Equals(_packageInventorySerial, device.Serial, StringComparison.Ordinal))
+            {
+                SetLiveText(PackagesStatusText, $"Android confirmed that {package.DisplayLabel} was uninstalled for user {androidUserId}. The installed-app list has been refreshed.");
+                SetLiveText(FooterStatusText, $"Uninstalled {package.PackageName} for Android user {androidUserId} on device {device.Serial}. No other Android user was targeted.");
+            }
+            else
+            {
+                SetLiveText(PackagesStatusText, $"Android confirmed that {package.DisplayLabel} was uninstalled for user {androidUserId}, but DroidManager could not refresh the app list. Refresh it before further changes.");
+                SetLiveText(FooterStatusText, "The uninstall was confirmed, but the refreshed inventory could not be verified.");
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
+        {
+            var recovery = uninstallCommandWasSent
+                ? " The uninstall command was sent; check the phone's app list before retrying."
+                : " No uninstall command was sent.";
+            SetLiveText(PackagesStatusText, $"Uninstall did not complete: {ex.Message}.{recovery}");
+            SetLiveText(FooterStatusText, "Review the phone's current app list before retrying.");
+        }
+        finally
+        {
+            MainSections.IsEnabled = wasSectionsEnabled;
+            RefreshDevicesButton.IsEnabled = wasRefreshEnabled;
+            SettingsButton.IsEnabled = wasSettingsEnabled;
+            CheckForUpdatesButton.IsEnabled = wasUpdatesEnabled;
+            _isUninstallingPackage = false;
+        }
+    }
 
     private bool TryGetApkBackupTarget(out AndroidDevice? device, out InstalledPackage? package)
     {

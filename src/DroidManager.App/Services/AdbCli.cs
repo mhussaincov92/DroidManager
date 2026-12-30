@@ -27,6 +27,85 @@ internal sealed class AdbCli
             cancellationToken);
     }
 
+    public Task<AdbCommandResult> RunCurrentUserIdAsync(
+        string serial,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        return RunAsync(["-s", serial, "shell", "am", "get-current-user"], cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunPackagesForUserAsync(
+        string serial,
+        bool includeSystemPackages,
+        int androidUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        if (androidUserId < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(androidUserId), "Android user ID cannot be negative.");
+        }
+
+        var packageFilter = includeSystemPackages ? "-s" : "-3";
+        return RunAsync(
+            ["-s", serial, "shell", "pm", "list", "packages", packageFilter, "--user",
+             androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+             "-f", "-U", "--show-versioncode", "-i"],
+            cancellationToken);
+    }
+
+    public Task<AdbCommandResult> RunUninstallPackageForUserAsync(
+        string serial,
+        InstalledPackage package,
+        int androidUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            throw new ArgumentException("Select an authorised Android device first.", nameof(serial));
+        }
+
+        ArgumentNullException.ThrowIfNull(package);
+        if (package.IsSystem)
+        {
+            throw new InvalidOperationException("System packages are protected and cannot be uninstalled by this action.");
+        }
+
+        if (!IsSafePackageName(package.PackageName))
+        {
+            throw new ArgumentException("A valid Android package name is required.", nameof(package));
+        }
+
+        if (androidUserId < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(androidUserId), "Android user ID cannot be negative.");
+        }
+
+        var arguments = new List<string>
+        {
+            "-s", serial, "shell", "pm", "uninstall", "--user",
+            androidUserId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+
+        if (package.VersionCode is long versionCode)
+        {
+            arguments.Add("--versionCode");
+            arguments.Add(versionCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        arguments.Add(package.PackageName);
+        return RunAsync(arguments, cancellationToken, TimeSpan.FromMinutes(2));
+    }
+
     public Task<AdbCommandResult> RunPackageDetailsAsync(
         string serial,
         string packageName,

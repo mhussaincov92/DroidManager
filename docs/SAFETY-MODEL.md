@@ -61,3 +61,8 @@ APK backup saves installer files, not app-private data. Restoring an APK does no
 - Apply timeouts and cancellation.
 - Capture stdout and stderr separately.
 - Do not log private APK contents or unnecessary device identifiers.
+
+
+## Uninstall scope
+
+DroidManager's initial uninstall action is limited to an app that Android reports as a third-party/user-installed package. It resolves the active Android user, confirms exact device serial and package ID, rechecks the package after confirmation, and invokes Package Manager with `--user <id>`. System packages, bulk removal and root-assisted changes are not included. The operation removes the app's data for that user and cannot be undone by DroidManager.

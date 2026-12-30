@@ -17,7 +17,7 @@ public sealed record InstalledPackage(
 
     /// <summary>
     /// Prefer Android's plain-text application label. If Android only supplies
-    /// a resource ID, use a curated known package name or a clearly marked
+    /// a resource ID, use a bundled exact-match offline catalogue name or a clearly marked
     /// readable fallback from the package ID.
     /// </summary>
     public string DisplayLabel =>
@@ -33,7 +33,7 @@ public sealed record InstalledPackage(
                 : "Package ID-derived";
 
     /// <summary>
-    /// Short, useful name for UI Automation and screen-reader row announcements
+    /// Short, useful name for UI Automation and screen-reader list-item announcements
     /// when package identifiers are enabled in Settings.
     /// </summary>
     public string AccessibleSummary => $"{DisplayLabel}. {PackageType}. Package ID {PackageName}.";
