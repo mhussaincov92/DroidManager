@@ -72,11 +72,11 @@ The roadmap is staged so that device discovery and backup/restore are validated 
 
 ## P5 — Cautious package management
 
-- [ ] Record package state before every change.
-- [ ] Disable first where appropriate; show the exact effect and undo path.
-- [x] Uninstall a user-installed app for the active Android user only, after fresh preflight, exact-target confirmation and a backup reminder. System apps remain protected.
-- [ ] Restore system packages using `install-existing` where possible.
-- [ ] Keep an audit log and exportable change plan.
+- [x] Record package state before every package-management change.
+- [x] Disable and re-enable a system package for the selected Android user in opt-in Advanced Mode.
+- [x] Uninstall user or system packages for the selected Android user, with fresh preflight and confirmation.
+- [x] Attempt to restore an existing system package for the selected user with `install-existing`; verify whether Android restored it.
+- [x] Keep an append-only local JSONL audit log with before/after state and result. An exportable change plan remains future work.
 - [ ] Never automatically act on a recommendation.
 
 ## P6 — Release quality
